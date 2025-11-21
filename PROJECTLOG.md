@@ -11,3 +11,8 @@ Please regularly update this file to record your project progress. You should be
 
 - Began reviewing prototype / proof of concept (PoC) of debugger from 3 months ago (to be ported over to this repo). 
 
+
+## Week 6 [w/c November 10th]
+
+- Created diagrams of PoC debugger workflow
+- Consolidated understanding of the PoC, enabling clearer planning for next stages
