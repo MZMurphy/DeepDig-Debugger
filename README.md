@@ -1,6 +1,9 @@
-# Your project name here
+# Single-threaded C/C++ Debugger with Command-line Visulisations for Linux
 
-## Information about this repository
+## Instructions for use:
+
+- Prototype_debugger_core.c to be built with terminal command `gcc Prototype_debugger_core.c -o debugger_poc`
+- Then run against compiled target binary e.g. `./debugger_poc ./{target_binary}`
 
 This is the repository that you are going to use **individually** for developing your project. Please use the resources provided in the module to learn about **plagiarism** and how plagiarism awareness can foster your learning.
 
