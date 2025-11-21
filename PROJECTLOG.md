@@ -6,9 +6,8 @@ Please regularly update this file to record your project progress. You should be
 
 - Researched debugger fundamentals (syscalls) and relevant literature 
 
+## Week 4 [w/c October 27th]
 
 
-
-
-
+- Began reviewing prototype / proof of concept (PoC) of debugger from 3 months ago (to be ported over to this repo). 
 
