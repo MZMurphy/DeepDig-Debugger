@@ -22,4 +22,15 @@
 
 ### Christmas Break
 
+During this time a remote SSH into my Debian machine and various Debian Trixie docker containers were created (Windows & Mac). Issue found was that Apple Sillicon chips cannot emulate x86_64 CPU architecture as required - as a result ARM64 has been chosen as a quasi-replacement for portable development. High level architecuture and control flow should be the same.
+
 # Semester 2
+
+## Week 1 [w/c Janauary 12th]
+
+- Ported PoC debugger to Core component [Src/core.c].
+- Implemented dual CPU artchitecture  (x86_64 and ARM64) using preprocessor directives.
+- Added loop detection to handle ARM64 libc exit spin-loop encountered during development.
+    - Held me up for a while.
+- Added Makefile for build automation and ease.
+- Functional Requiremetns addressed: FR-2 (launch process), FR-7 (single-step), FR-16 (register read, partially as just RIP/PC for now)
