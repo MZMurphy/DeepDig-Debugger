@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  trixie-box:
+    platform: linux/amd64
+    build: .
+    container_name: my-debian-13
+
+    ports:
+      - "8000:8000"
+      
+    # Mount files to 'workspace' folder on device to the container.
+    # These files persist across dev machine and container. 
+    volumes:
+      - ./workspace:/home/dev/workspace
+
+    # These lines unlock security restrictions for 'PTRACE' - a MAC issue only?.
+    cap_add:
+      - SYS_PTRACE
+    security_opt:
+      - seccomp:unconfined
+
+    # This makes the container sit and wait for input, rather than closing immediately.
+    # AKA keeps the container running.
+    tty: true
+    stdin_open: true
+    restart: unless-stopped
