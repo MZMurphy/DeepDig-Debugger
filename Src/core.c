@@ -91,7 +91,7 @@ int main(int argc, char *argv[])
             recent_pcs[pc_index] = current_pc;
             pc_index = (pc_index + 1) % 8;
 
-            if (loop_count > 50) {
+            if (loop_count > 100) {
                 printf("Exit loop detected, finishing execution...\n");
                 ptrace(PTRACE_CONT, child_process, NULL, NULL);
                 waitpid(child_process, &status, 0);
