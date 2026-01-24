@@ -19,7 +19,7 @@
     - x86_64: Uses 'PTRACE_GETREGS', prints RIP, no loop detection needed. 
     - ARM64: Uses 'PTRACE_GETREGSET' with 'iovec', prints PC, but requires loop detection. This is because libc's 'exit()' contains a spin-loop that never terminates when single-stepping.
     
-    Current: 
+    Current: RIP/PC read, single-step without control of a given binary. 
     ...
     =========== Core Component ===========
 */
