@@ -2,10 +2,10 @@
 
 # Semester 1
 ## Week 2 [w/c October 13th]
-- Researched debugger fundamentals (syscalls) and relevant literature 
+- Researched debugger fundamentals (syscalls) and relevant literature
 
 ## Week 4 [w/c October 27th]
-- Began reviewing prototype / proof of concept (PoC) of debugger from 3 months ago (to be ported over to this repo). 
+- Began reviewing prototype / proof of concept (PoC) of debugger from 3 months ago (to be ported over to this repo).
 
 ## Week 6 [w/c November 10th]
 - Created diagrams of PoC debugger workflow
@@ -26,9 +26,8 @@ During this time a remote SSH into my Debian machine and various Debian Trixie d
 
 # Semester 2
 
-## Week 1 [w/c Janauary 12th]
-
-- Ported PoC debugger to Core component [Src/core.c].
+## Week 1 [w/c Janauary 12th]
+- Ported PoC debugger to Core component [`Src/core.c`].
 - Implemented dual CPU artchitecture  (x86_64 and ARM64) using preprocessor directives.
 - Added loop detection to handle ARM64 libc exit spin-loop encountered during development.
     - Held me up for a while.

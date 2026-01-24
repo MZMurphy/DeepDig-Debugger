@@ -5,7 +5,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Debian Slim images exclude man pages. Remove config file so that documentation actually installs.
 RUN rm -f /etc/dpkg/dpkg.cfg.d/docker
 
-# 2. Update upstream and install needed tooling. 
+# Update upstream and install needed tooling. 
 RUN apt-get update && apt-get install -y \
     build-essential \
     curl \
@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y \
     sudo \
     python3 \
     python3-pip \
-    # --- !C/C++ Tools! ---
+    # ==== !C/C++ Tools! ====
     gdb \
     valgrind \
     strace \
