@@ -75,6 +75,28 @@ int main(int argc, char *argv[])
 
         waitpid(child_process, &status, 0);
 
+                // === TEST: Verify memory read/write works ===
+        {
+            struct user_regs_struct test_regs;
+            struct iovec test_io = { .iov_base = &test_regs, .iov_len = sizeof(test_regs) };
+
+            ptrace(PTRACE_GETREGS, child_process, NULL, &test_regs);
+            uint64_t test_addr = test_regs.rip;
+            long original = core_sw_breakpoint_insertion(child_process, test_addr);
+            printf("!TEST! Memory at 0x%llx: 0x%lx\n", (unsigned long long)test_addr, original);
+
+            // Round-trip test: write same value back, read again
+            core_sw_breakpoint_removal(child_process, test_addr, original);
+            long verify = core_sw_breakpoint_insertion(child_process, test_addr);
+
+            if (original == verify) {
+                printf("!TEST! Memory read/write working\n");
+            } else {
+                printf("!TEST! ERROR: read/write mismatch! original=0x%lx verify=0x%lx\n", original, verify);
+            }
+        }
+        // === END TEST ===
+
 // ARM64-only: Loop detection state.
 #ifdef __aarch64__
         // On ARM64, the libc exit() implementation contains a spin-loop that never terminates when single-stepping.
