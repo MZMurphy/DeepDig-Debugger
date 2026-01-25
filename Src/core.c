@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>     // For uint64_t.
 #include <unistd.h>
 #include <sys/ptrace.h>
 #include <sys/wait.h>
@@ -29,6 +30,17 @@
 #else
     #define DEBUG_PRINT(fmt, ...)
 #endif
+
+
+long core_sw_breakpoint_insertion(pid_t pid, uint64_t address)
+{
+    return ptrace(PTRACE_PEEKDATA, pid, address, NULL); // PEEK, saves original byte at target address.
+}
+
+int core_sw_breakpoint_removal(pid_t pid, uint64_t address, long data)
+{
+    return ptrace(PTRACE_POKEDATA, pid, address, data); // POKE, used to write 0xCC/int3 over original byte and restore byte when resuming.
+}
 
 int main(int argc, char *argv[])
 {
