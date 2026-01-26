@@ -82,17 +82,17 @@ int main(int argc, char *argv[])
 
 #ifdef __aarch64__
             ptrace(PTRACE_GETREGSET, child_process, NT_PRSTATUS, &test_io);
-            uint64_t test_addr = test_regs.pc;
-#else
+            uint64_t test_address = test_regs.pc;
+#else // x86_64
             ptrace(PTRACE_GETREGS, child_process, NULL, &test_regs);
-            uint64_t test_addr = test_regs.rip;
+            uint64_t test_address = test_regs.rip;
 #endif
-            long original = core_sw_breakpoint_insertion(child_process, test_addr);
-            printf("!TEST! Memory at 0x%llx: 0x%lx\n", (unsigned long long)test_addr, original);
+            long original = core_sw_breakpoint_insertion(child_process, test_address);
+            printf("!TEST! Memory at 0x%llx: 0x%lx\n", (unsigned long long)test_address, original);
 
             // Write the same value back in and return. 
-            core_sw_breakpoint_removal(child_process, test_addr, original);
-            long verify = core_sw_breakpoint_insertion(child_process, test_addr);
+            core_sw_breakpoint_removal(child_process, test_address, original);
+            long verify = core_sw_breakpoint_insertion(child_process, test_address);
 
             if (original == verify) {
                 printf("!TEST! Memory read/write working\n");
@@ -102,6 +102,28 @@ int main(int argc, char *argv[])
         }
         // === END TEST ===
 
+        // Hardcoded main() address of static binary via readelf.
+        uint64_t breakpoint_address = 0x401725;
+        //Reads 8 bytes at 0x401725.
+        // Keep OG data as we're about to destory the first byte.
+        long original_address_content = core_sw_breakpoint_insertion(child_process, breakpoint_address);
+        printf("Original content == 0x%llx: 0x%lx\n", (unsigned long long)breakpoint_address, original_address_content);
+        // original_address_content & ~0xFF... zeroes out the lowest byte, keeps the other 7 intact          
+        // 0xCC sets the lowest byte to 0xCC (int3)                  
+        long breakpoint_content = (original_address_content & ~0xFF ) | 0xCC; // Example: if original is 0x8949ed31fa1e0ff3, result is 0x8949ed31fa1e0fcc.                                           
+        // Write the breakpoint into memory.
+        core_sw_breakpoint_removal(child_process, breakpoint_address, breakpoint_content); // Overwrites target addr w/ modified data. Process now has 0xCC sitting at main()
+        
+        ptrace(PTRACE_CONT, child_process, NULL, NULL);
+        waitpid(child_process, &status, 0);
+
+        if(WIFSTOPPED(status) && WSTOPSIG(status) == SIGTRAP){
+            struct user_regs_struct breakpoint_regs;
+            ptrace(PTRACE_GETREGS, child_process, NULL, &breakpoint_regs);
+            printf("Breakppint RIP hit: 0x%llx (expected: 0x%llx)\n", (unsigned long long)breakpoint_regs.rip, (unsigned long long)(breakpoint_address + 1));
+
+        }
+
 // ARM64-only: Loop detection state.
 #ifdef __aarch64__
         // On ARM64, the libc exit() implementation contains a spin-loop that never terminates when single-stepping.
@@ -110,7 +132,7 @@ int main(int argc, char *argv[])
         unsigned long long recent_pcs[8] = {0};
         int pc_index = 0;
         int loop_count = 0;
-#endif
+#endif // x86_64
 
         while (WIFSTOPPED(status)) {
 // ARM64-only: Use PTRACE_GETREGSET with iovec because PTRACE_GETREGS doesn't work on ARM64. 
