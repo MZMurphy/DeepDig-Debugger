@@ -80,12 +80,17 @@ int main(int argc, char *argv[])
             struct user_regs_struct test_regs;
             struct iovec test_io = { .iov_base = &test_regs, .iov_len = sizeof(test_regs) };
 
+#ifdef __aarch64__
+            ptrace(PTRACE_GETREGSET, child_process, NT_PRSTATUS, &test_io);
+            uint64_t test_addr = test_regs.pc;
+#else
             ptrace(PTRACE_GETREGS, child_process, NULL, &test_regs);
             uint64_t test_addr = test_regs.rip;
+#endif
             long original = core_sw_breakpoint_insertion(child_process, test_addr);
             printf("!TEST! Memory at 0x%llx: 0x%lx\n", (unsigned long long)test_addr, original);
 
-            // Round-trip test: write same value back, read again
+            // Write the same value back in and return. 
             core_sw_breakpoint_removal(child_process, test_addr, original);
             long verify = core_sw_breakpoint_insertion(child_process, test_addr);
 
