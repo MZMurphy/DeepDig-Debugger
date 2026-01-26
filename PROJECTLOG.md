@@ -33,3 +33,16 @@ During this time a remote SSH into my Debian machine and various Debian Trixie d
     - Held me up for a while.
 - Added Makefile for build automation and ease.
 - Functional Requiremetns addressed: FR-2 (launch process), FR-7 (single-step), FR-16 (register read, partially as just RIP/PC for now)
+
+
+## Week 2 [w/c January 19th]
+- `feature/single-step-and-RIP-read` (FR-2, FR-7, partial FR-16) confirmed working on ARM and x86_64 (AMD).
+- Buffering and output difference between ARM and x86_64 understoon in more detail
+    - I assumed both should interleave the ouput to stdout but this is not the case for ARM. 
+    - ARM is expected outputs to stdout at the end of the target process runitme. 
+- `feature\breakpoint` researched and prepared for, relying upon Sys Brand's debugger series. 
+- `feature\breakpoint` (FR-9) branch created 
+- Implementation of rudamentary FR-17 as prereq for FR-9. simple
+    - Creation of `core_sw_breakpoint_insertion(PTRACE_PEEKDATA)`
+    - Creation of `core_sw_breakpoint_removal(POKE)`
+- Transferred ticket system to Obsidian as opposed to Trello for ease of access. 
