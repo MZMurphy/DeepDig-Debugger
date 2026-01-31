@@ -31,7 +31,7 @@
     #define DEBUG_PRINT(fmt, ...)
 #endif
 
-
+// 8 bytes returned for x86_64 and AMD? 
 long core_sw_breakpoint_insertion(pid_t pid, uint64_t address)
 {
     return ptrace(PTRACE_PEEKDATA, pid, address, NULL); // PEEK, saves original byte at target address.
@@ -118,9 +118,22 @@ int main(int argc, char *argv[])
         waitpid(child_process, &status, 0);
 
         if(WIFSTOPPED(status) && WSTOPSIG(status) == SIGTRAP){
+            // grab registers
             struct user_regs_struct breakpoint_regs;
             ptrace(PTRACE_GETREGS, child_process, NULL, &breakpoint_regs);
-            printf("Breakppint RIP hit: 0x%llx (expected: 0x%llx)\n", (unsigned long long)breakpoint_regs.rip, (unsigned long long)(breakpoint_address + 1));
+            printf("Breakpoint RIP hit: 0x%llx (expected: 0x%llx)\n", (unsigned long long)breakpoint_regs.rip, (unsigned long long)(breakpoint_address + 1));
+
+            // Save og instruction
+            core_sw_breakpoint_removal(child_process, breakpoint_address, original_address_content);
+            breakpoint_regs.rip -= 1;
+            ptrace(PTRACE_SETREGS, child_process, NULL, &breakpoint_regs);
+
+            // Single-step to restored instruction
+            ptrace(PTRACE_SINGLESTEP, child_process, NULL, NULL);
+            waitpid(child_process, &status, 0);
+            // Reinject the breakpoint
+            core_sw_breakpoint_removal(child_process, breakpoint_address, breakpoint_content);
+            
 
         }
 
