@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <linux/elf.h>  // For NT_PRSTATUS (ARM64).
 #include <sys/uio.h>    // For iovec (ARM64).
+#include <stdbool.h>      
 
 /*
     =========== Core Component ===========
@@ -52,7 +53,10 @@ int main(int argc, char *argv[])
     setvbuf(stdout, NULL, _IONBF, 0);
 
     if (argc < 2) {
-        fprintf(stderr, "Usage: %s program [args...]\n", argv[0]);
+        fprintf(stderr, "Usage: %s <target_executable> [breakpoint_address]\n", argv[0]);
+        fprintf(stderr, "Where [breakpoint_address] is hex address of 0x[ADDRESS]\n\n");
+        fprintf(stderr, "Try 'readelf -s <path/to/target> | grep -w [FUNC NAME]\n");
+
         exit(1);
     }
 
@@ -102,18 +106,25 @@ int main(int argc, char *argv[])
         }
         // === END TEST ===
 
-        // Hardcoded main() address of static binary via readelf.
-        uint64_t breakpoint_address = 0x401725;
-        //Reads 8 bytes at 0x401725.
+        // User input 8-byte address.
+        uint64_t breakpoint_address = 0;
+        bool breakpoint_flag = false;
+
+        if(argc >= 3){
+            breakpoint_address = strtoull(argv[2], NULL, 0); // Convert provided hex address string to 8-byte/64-bit/word address.
+            breakpoint_flag = true; 
+            printf("Breakpoint set: 0x%llx\n", (unsigned long long)breakpoint_address);
+        }
         // Keep OG data as we're about to destory the first byte.
-        long original_address_content = core_sw_breakpoint_insertion(child_process, breakpoint_address);
-        printf("Original content == 0x%llx: 0x%lx\n", (unsigned long long)breakpoint_address, original_address_content);
-        // original_address_content & ~0xFF... zeroes out the lowest byte, keeps the other 7 intact          
         // 0xCC sets the lowest byte to 0xCC (int3)                  
+        long original_address_content = core_sw_breakpoint_insertion(child_process, breakpoint_address);
+        // original_address_content & ~0xFF... zeroes out the lowest byte, keeps the other 7 intact          
         long breakpoint_content = (original_address_content & ~0xFF ) | 0xCC; // Example: if original is 0x8949ed31fa1e0ff3, result is 0x8949ed31fa1e0fcc.                                           
-        // Write the breakpoint into memory.
-        core_sw_breakpoint_removal(child_process, breakpoint_address, breakpoint_content); // Overwrites target addr w/ modified data. Process now has 0xCC sitting at main()
-        
+        if(breakpoint_flag==true){
+            printf("Original content == 0x%llx: 0x%lx\n", (unsigned long long)breakpoint_address, original_address_content);
+            // Write the breakpoint into memory.
+            core_sw_breakpoint_removal(child_process, breakpoint_address, breakpoint_content); // Overwrites target addr w/ modified data. Process now has 0xCC sitting at main()
+        }
         ptrace(PTRACE_CONT, child_process, NULL, NULL);
         waitpid(child_process, &status, 0);
 
@@ -127,6 +138,7 @@ int main(int argc, char *argv[])
             core_sw_breakpoint_removal(child_process, breakpoint_address, original_address_content);
             breakpoint_regs.rip -= 1;
             ptrace(PTRACE_SETREGS, child_process, NULL, &breakpoint_regs);
+
 
             // Single-step to restored instruction
             ptrace(PTRACE_SINGLESTEP, child_process, NULL, NULL);
