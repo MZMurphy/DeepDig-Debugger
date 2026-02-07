@@ -46,3 +46,15 @@ During this time a remote SSH into my Debian machine and various Debian Trixie d
     - Creation of `core_sw_breakpoint_insertion(PTRACE_PEEKDATA)`
     - Creation of `core_sw_breakpoint_removal(POKE)`
 - Transferred ticket system to Obsidian as opposed to Trello for ease of access. 
+
+## Week 3 [w/c January 26th]
+- FR-17 (memory read/write) tested and wokr on x86_63 and ARM64
+- Breakpoint (`0xcc` `int3`) implemented at a hardoded address, for x86_64 only
+    - RIP confirmed at breakpoint address with addition of 1. SIGTRAP caught. 
+- We can resume past the breakpoint via original byte restoration (RIP back 1, single-step, reinject 0xcc).
+- CLI argument for breakpoint address - user input accepted. `./debugger ./targert 0xADDRESS`
+- Functional Requirements addressed: FR-9 (partial~ mechanism works, pending DWARF/line number resolution!), FR-17 (memory read/write, verified).
+    - This is a large feature, that is it's whole requires many disparate FR to be implmeneted and working. 
+
+
+
