@@ -8,8 +8,10 @@
 #include <errno.h>
 #include <linux/elf.h>  // For NT_PRSTATUS (ARM64).
 #include <sys/uio.h>    // For iovec (ARM64).
-#include <stdbool.h>      
+#include <stdbool.h>
 
+// Project defined libraries. 
+#include "../Include/debug.h"
 /*
     =========== Core Component ===========
 
@@ -26,19 +28,14 @@
     =========== Core Component ===========
 */
 
-#ifdef DEBUG
-    #define DEBUG_PRINT(fmt, ...) printf("[DEBUG] " fmt, ##__VA_ARGS__)
-#else
-    #define DEBUG_PRINT(fmt, ...)
-#endif
 
 // 8 bytes returned for x86_64 and AMD? 
-long core_sw_breakpoint_insertion(pid_t pid, uint64_t address)
+long core_read_memory(pid_t pid, uint64_t address)
 {
     return ptrace(PTRACE_PEEKDATA, pid, address, NULL); // PEEK, saves original byte at target address.
 }
 
-int core_sw_breakpoint_removal(pid_t pid, uint64_t address, long data)
+int core_write_memory(pid_t pid, uint64_t address, long data)
 {
     return ptrace(PTRACE_POKEDATA, pid, address, data); // POKE, used to write 0xCC/int3 over original byte and restore byte when resuming.
 }
@@ -91,12 +88,12 @@ int main(int argc, char *argv[])
             ptrace(PTRACE_GETREGS, child_process, NULL, &test_regs);
             uint64_t test_address = test_regs.rip;
 #endif
-            long original = core_sw_breakpoint_insertion(child_process, test_address);
+            long original = core_read_memory(child_process, test_address);
             printf("!TEST! Memory at 0x%llx: 0x%lx\n", (unsigned long long)test_address, original);
 
             // Write the same value back in and return. 
-            core_sw_breakpoint_removal(child_process, test_address, original);
-            long verify = core_sw_breakpoint_insertion(child_process, test_address);
+            core_write_memory(child_process, test_address, original);
+            long verify = core_read_memory(child_process, test_address);
 
             if (original == verify) {
                 printf("!TEST! Memory read/write working\n");
@@ -117,13 +114,13 @@ int main(int argc, char *argv[])
         }
         // Keep OG data as we're about to destory the first byte.
         // 0xCC sets the lowest byte to 0xCC (int3)                  
-        long original_address_content = core_sw_breakpoint_insertion(child_process, breakpoint_address);
+        long original_address_content = core_read_memory(child_process, breakpoint_address);
         // original_address_content & ~0xFF... zeroes out the lowest byte, keeps the other 7 intact          
         long breakpoint_content = (original_address_content & ~0xFF ) | 0xCC; // Example: if original is 0x8949ed31fa1e0ff3, result is 0x8949ed31fa1e0fcc.                                           
         if(breakpoint_flag==true){
             printf("Original content == 0x%llx: 0x%lx\n", (unsigned long long)breakpoint_address, original_address_content);
             // Write the breakpoint into memory.
-            core_sw_breakpoint_removal(child_process, breakpoint_address, breakpoint_content); // Overwrites target addr w/ modified data. Process now has 0xCC sitting at main()
+            core_write_memory(child_process, breakpoint_address, breakpoint_content); // Overwrites target addr w/ modified data. Process now has 0xCC sitting at main()
         }
         ptrace(PTRACE_CONT, child_process, NULL, NULL);
         waitpid(child_process, &status, 0);
@@ -135,7 +132,7 @@ int main(int argc, char *argv[])
             printf("Breakpoint RIP hit: 0x%llx (expected: 0x%llx)\n", (unsigned long long)breakpoint_regs.rip, (unsigned long long)(breakpoint_address + 1));
 
             // Save og instruction
-            core_sw_breakpoint_removal(child_process, breakpoint_address, original_address_content);
+            core_write_memory(child_process, breakpoint_address, original_address_content);
             breakpoint_regs.rip -= 1;
             ptrace(PTRACE_SETREGS, child_process, NULL, &breakpoint_regs);
 
@@ -144,7 +141,7 @@ int main(int argc, char *argv[])
             ptrace(PTRACE_SINGLESTEP, child_process, NULL, NULL);
             waitpid(child_process, &status, 0);
             // Reinject the breakpoint
-            core_sw_breakpoint_removal(child_process, breakpoint_address, breakpoint_content);
+            core_write_memory(child_process, breakpoint_address, breakpoint_content);
             
 
         }
