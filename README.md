@@ -2,13 +2,26 @@
 
 ## Instructions for use:
 1. ### Build the Debugger:  
-from top level directory...
+from top level directory... [/mm1053/]
 ```bash
 make build 
 ```
 ### 2. Run against a compiled target binary/program:
 ```bash
 ./Src/debugger ./Test/<target_name>
+```
+
+This single-steps through the target and prints the instruction pointer at each step (RIP on x86_64, PC on ARM_64).
+
+### 3. Run with a softwre breakpoint [static binaries]! 
+
+First, find desired ADDRESS via `readelf -s ./path/<target_static_name> | grep -w main`.
+
+```bash
+1. readelf -s ./path/<target_static_name> | grep -w main # If address is 0000000000401725, copy 401725.
+
+# Then plug the address into the debugger call: 
+2. ./Src/debugger ./Test/<static_target_name> 0xADDRESS # E.g. 0x401725
 ```
 
 ### General Make Commands:

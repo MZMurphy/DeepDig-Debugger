@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>     // For uint64_t.
 #include <unistd.h>
 #include <sys/ptrace.h>
 #include <sys/wait.h>
@@ -7,7 +8,10 @@
 #include <errno.h>
 #include <linux/elf.h>  // For NT_PRSTATUS (ARM64).
 #include <sys/uio.h>    // For iovec (ARM64).
+#include <stdbool.h>
 
+// Project defined libraries. 
+#include "../Include/debug.h"
 /*
     =========== Core Component ===========
 
@@ -24,11 +28,17 @@
     =========== Core Component ===========
 */
 
-#ifdef DEBUG
-    #define DEBUG_PRINT(fmt, ...) printf("[DEBUG] " fmt, ##__VA_ARGS__)
-#else
-    #define DEBUG_PRINT(fmt, ...)
-#endif
+
+// 8 bytes returned for x86_64 and AMD? 
+long core_read_memory(pid_t pid, uint64_t address)
+{
+    return ptrace(PTRACE_PEEKDATA, pid, address, NULL); // PEEK, saves original byte at target address.
+}
+
+int core_write_memory(pid_t pid, uint64_t address, long data)
+{
+    return ptrace(PTRACE_POKEDATA, pid, address, data); // POKE, used to write 0xCC/int3 over original byte and restore byte when resuming.
+}
 
 int main(int argc, char *argv[])
 {
@@ -40,7 +50,10 @@ int main(int argc, char *argv[])
     setvbuf(stdout, NULL, _IONBF, 0);
 
     if (argc < 2) {
-        fprintf(stderr, "Usage: %s program [args...]\n", argv[0]);
+        fprintf(stderr, "Usage: %s <target_executable> [breakpoint_address]\n", argv[0]);
+        fprintf(stderr, "Where [breakpoint_address] is hex address of 0x[ADDRESS]\n\n");
+        fprintf(stderr, "Try 'readelf -s <path/to/target> | grep -w [FUNC NAME]\n");
+
         exit(1);
     }
 
@@ -63,6 +76,52 @@ int main(int argc, char *argv[])
 
         waitpid(child_process, &status, 0);
 
+        // test_memory() ot be called here in placeholder ./Test/test_memory.
+
+        // User input 8-byte address.
+        uint64_t breakpoint_address = 0;
+        bool breakpoint_flag = false;
+        long original_address_content = 0;
+        // original_address_content & ~0xFF... zeroes out the lowest byte, keeps the other 7 intact          
+        long breakpoint_content = 0; // Example: if original is 0x8949ed31fa1e0ff3, result is 0x8949ed31fa1e0fcc.                                           
+
+        if(argc >= 3){
+            breakpoint_address = strtoull(argv[2], NULL, 0); // Convert provided hex address string to 8-byte/64-bit/word address.
+            breakpoint_flag = true; 
+            printf("Breakpoint set: 0x%llx\n", (unsigned long long)breakpoint_address);
+
+            // Keep OG data as we're about to destory the first byte.
+            // 0xCC sets the lowest byte to 0xCC (int3)     
+            original_address_content = core_read_memory(child_process, breakpoint_address);
+            breakpoint_content = (original_address_content & ~0xFF) | 0xCC;
+            printf("Original content == 0x%llx: 0x%lx\n", (unsigned long long)breakpoint_address, original_address_content);
+            // Write the breakpoint into memory.
+            core_write_memory(child_process, breakpoint_address, breakpoint_content);
+        }
+        ptrace(PTRACE_CONT, child_process, NULL, NULL);
+        waitpid(child_process, &status, 0);
+
+        if(WIFSTOPPED(status) && WSTOPSIG(status) == SIGTRAP){
+            // grab registers
+            struct user_regs_struct breakpoint_regs;
+            ptrace(PTRACE_GETREGS, child_process, NULL, &breakpoint_regs);
+            printf("Breakpoint RIP hit: 0x%llx (expected: 0x%llx)\n", (unsigned long long)breakpoint_regs.rip, (unsigned long long)(breakpoint_address + 1));
+
+            // Save og instruction
+            core_write_memory(child_process, breakpoint_address, original_address_content);
+            breakpoint_regs.rip -= 1;
+            ptrace(PTRACE_SETREGS, child_process, NULL, &breakpoint_regs);
+
+
+            // Single-step to restored instruction
+            ptrace(PTRACE_SINGLESTEP, child_process, NULL, NULL);
+            waitpid(child_process, &status, 0);
+            // Reinject the breakpoint
+            core_write_memory(child_process, breakpoint_address, breakpoint_content);
+            
+
+        }
+
 // ARM64-only: Loop detection state.
 #ifdef __aarch64__
         // On ARM64, the libc exit() implementation contains a spin-loop that never terminates when single-stepping.
@@ -71,7 +130,7 @@ int main(int argc, char *argv[])
         unsigned long long recent_pcs[8] = {0};
         int pc_index = 0;
         int loop_count = 0;
-#endif
+#endif // x86_64
 
         while (WIFSTOPPED(status)) {
 // ARM64-only: Use PTRACE_GETREGSET with iovec because PTRACE_GETREGS doesn't work on ARM64. 
