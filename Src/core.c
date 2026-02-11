@@ -76,51 +76,27 @@ int main(int argc, char *argv[])
 
         waitpid(child_process, &status, 0);
 
-                // === TEST: Verify memory read/write works ===
-        {
-            struct user_regs_struct test_regs;
-            struct iovec test_io = { .iov_base = &test_regs, .iov_len = sizeof(test_regs) };
-
-#ifdef __aarch64__
-            ptrace(PTRACE_GETREGSET, child_process, NT_PRSTATUS, &test_io);
-            uint64_t test_address = test_regs.pc;
-#else // x86_64
-            ptrace(PTRACE_GETREGS, child_process, NULL, &test_regs);
-            uint64_t test_address = test_regs.rip;
-#endif
-            long original = core_read_memory(child_process, test_address);
-            printf("!TEST! Memory at 0x%llx: 0x%lx\n", (unsigned long long)test_address, original);
-
-            // Write the same value back in and return. 
-            core_write_memory(child_process, test_address, original);
-            long verify = core_read_memory(child_process, test_address);
-
-            if (original == verify) {
-                printf("!TEST! Memory read/write working\n");
-            } else {
-                printf("!TEST! ERROR: read/write mismatch! original=0x%lx verify=0x%lx\n", original, verify);
-            }
-        }
-        // === END TEST ===
+        // test_memory() ot be called here in placeholder ./Test/test_memory.
 
         // User input 8-byte address.
         uint64_t breakpoint_address = 0;
         bool breakpoint_flag = false;
+        long original_address_content = 0;
+        // original_address_content & ~0xFF... zeroes out the lowest byte, keeps the other 7 intact          
+        long breakpoint_content = 0; // Example: if original is 0x8949ed31fa1e0ff3, result is 0x8949ed31fa1e0fcc.                                           
 
         if(argc >= 3){
             breakpoint_address = strtoull(argv[2], NULL, 0); // Convert provided hex address string to 8-byte/64-bit/word address.
             breakpoint_flag = true; 
             printf("Breakpoint set: 0x%llx\n", (unsigned long long)breakpoint_address);
-        }
-        // Keep OG data as we're about to destory the first byte.
-        // 0xCC sets the lowest byte to 0xCC (int3)                  
-        long original_address_content = core_read_memory(child_process, breakpoint_address);
-        // original_address_content & ~0xFF... zeroes out the lowest byte, keeps the other 7 intact          
-        long breakpoint_content = (original_address_content & ~0xFF ) | 0xCC; // Example: if original is 0x8949ed31fa1e0ff3, result is 0x8949ed31fa1e0fcc.                                           
-        if(breakpoint_flag==true){
+
+            // Keep OG data as we're about to destory the first byte.
+            // 0xCC sets the lowest byte to 0xCC (int3)     
+            original_address_content = core_read_memory(child_process, breakpoint_address);
+            breakpoint_content = (original_address_content & ~0xFF) | 0xCC;
             printf("Original content == 0x%llx: 0x%lx\n", (unsigned long long)breakpoint_address, original_address_content);
             // Write the breakpoint into memory.
-            core_write_memory(child_process, breakpoint_address, breakpoint_content); // Overwrites target addr w/ modified data. Process now has 0xCC sitting at main()
+            core_write_memory(child_process, breakpoint_address, breakpoint_content);
         }
         ptrace(PTRACE_CONT, child_process, NULL, NULL);
         waitpid(child_process, &status, 0);
