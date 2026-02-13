@@ -47,11 +47,11 @@ long core_read_memory(pid_t pid, uint64_t address)
 
 /**
  * Writes an 8-byte word to the target's memory address. This is breakpoints are injected and OG isntruction restored. 
- * @param pid
- * @param  address
- * @param data
+ * @param pid PID of target/puppet process.
+ * @param  address Hexdecimal address to write into target process.
+ * @param data The 8-byte word we are writing. 
  * 
- * @returns int 
+ * @returns int 0 success, -1 failure. 
  */
 int core_write_memory(pid_t pid, uint64_t address, long data)
 {
@@ -59,10 +59,13 @@ int core_write_memory(pid_t pid, uint64_t address, long data)
 }
 
 /**
- * @param argc
- * @param *argv[]
+ * This is the entry of our debugger. Forks the child/puppet process from parent, transforms, and traces it. 
+ * Sets a software breakpoint at a user-specified address via CLI.
+ *  
+ * @param argc Argument count, the number of arguments passed via CLI.
+ * @param *argv[] Argument vector, the actual arguments we passed in. 
  * 
- * @returns int
+ * @returns int 0 success. 
  */
 int main(int argc, char *argv[])
 {
