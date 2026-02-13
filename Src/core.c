@@ -15,31 +15,55 @@
 /*
     =========== Core Component ===========
 
-    Purpose:
+    Purpose: Core implements a Managaer-Puppet architecture, here called Debugger-Target. 
+             The Manager process (Parent process) controls and monitors the target process (Child process).
     ...
-    Target:x86_64 (AMD64).
-    Development: ARM64.
+    Target: x86_64 (AMD64).
+    Development: ARM64, x86_64.
     Differences between architectures:
     - x86_64: Uses 'PTRACE_GETREGS', prints RIP, no loop detection needed. 
-    - ARM64: Uses 'PTRACE_GETREGSET' with 'iovec', prints PC, but requires loop detection. This is because libc's 'exit()' contains a spin-loop that never terminates when single-stepping.
+    - ARM64: Uses 'PTRACE_GETREGSET' with 'iovec', prints PC, but requires loop detection. 
+    This is because libc's 'exit()' contains a spin-loop that never terminates when single-stepping.
     
-    Current: RIP/PC read, single-step without control of a given binary. 
+    Current: RIP/PC read, single-step without control of a given binary,memory read and write (PEEK/POKE, and software breakpoint insertions for AMD)
     ...
     =========== Core Component ===========
 */
 
 
 // 8 bytes returned for x86_64 and AMD? 
+/**
+ * Reads an 8-byte word from the target process's memory.
+ * 
+ * @param pid PID of the target/puppet process.
+ * @param  address Hexademimal emory address to read from in the target process.
+ * 
+ * @returns long The 8-bit word found at the provided address.
+ */
 long core_read_memory(pid_t pid, uint64_t address)
 {
     return ptrace(PTRACE_PEEKDATA, pid, address, NULL); // PEEK, saves original byte at target address.
 }
 
+/**
+ * Writes an 8-byte word to the target's memory address. This is breakpoints are injected and OG isntruction restored. 
+ * @param pid
+ * @param  address
+ * @param data
+ * 
+ * @returns int 
+ */
 int core_write_memory(pid_t pid, uint64_t address, long data)
 {
     return ptrace(PTRACE_POKEDATA, pid, address, data); // POKE, used to write 0xCC/int3 over original byte and restore byte when resuming.
 }
 
+/**
+ * @param argc
+ * @param *argv[]
+ * 
+ * @returns int
+ */
 int main(int argc, char *argv[])
 {
     pid_t child_process;
