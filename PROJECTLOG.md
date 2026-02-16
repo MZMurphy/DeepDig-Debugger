@@ -56,4 +56,18 @@ During this time a remote SSH into my Debian machine and various Debian Trixie d
 - Functional Requirements addressed: FR-9 (partial~ mechanism works, pending DWARF/line number resolution!), FR-17 (memory read/write, verified).
     - This is a large feature, that is it's whole requires many disparate FR to be implmeneted and working. 
 
+## Week 4 [w/c Feburary 2nd]
+- Authorised absence this week which impacted work
+- Refactors for branch `feature/breakpoints` merger into `main` .
+- Merged `feature/breakpoints` into `main` via MR 7! 
+    - Merge conflicts resolved.
 
+
+## Week 5 [w/c Feburary 9th]
+- Refactored `core.c` further
+- Added function headers and documentation to core.c.
+- Created stubs for control.cpp, interface.cpp, link.c.
+    - Created branch `feature/step-over-and-continue` and started work
+    - Not yet pushed or committed 
+- Final merge of `feature/breakpoints` into `main`.
+- Prepped presentation structure.
