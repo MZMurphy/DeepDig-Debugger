@@ -78,10 +78,11 @@ int  main(int argc, char *argv[])
     setvbuf(stdout, NULL, _IONBF, 0);
 
     if (argc < 2) {
+        setOrange();
         fprintf(stderr, "Usage: %s <target_executable> [breakpoint_address]\n", argv[0]);
         fprintf(stderr, "Where [breakpoint_address] is hex address of 0x[ADDRESS]\n\n");
         fprintf(stderr, "Try 'readelf -s <path/to/target> | grep -w [FUNC NAME]\n");
-
+        resetColour();
         exit(1);
     }
 

@@ -4,10 +4,21 @@
 #include <sys/ptrace.h>
 #include <sys/wait.h>
 #include <sys/user.h>
+#include <iostream>
 // Project defined libraries. 
 #include "../Include/control.h"
 #include "../Include/debug.h"
 
+void setOrange()
+{
+    // 24-bit RGB ANSI escape code for orange (RGB: 255,165,0)
+    std::cout << "\033[38;2;255;165;0m";
+}
+
+void resetColour()
+{
+    std::cout << "\033[0m";
+}
 
 
 static void print_current_rip(pid_t child_pid)
@@ -29,10 +40,11 @@ void CLI_control_loop(pid_t child_pid)
 {
     int status;
     char input[32];
+    setOrange();
     print_current_rip(child_pid);
 
     while(1){
-        printf("DIG> ");
+        printf("[dig] ");
         if(fgets(input, sizeof(input), stdin)== NULL){
             printf("\n");
             break;
@@ -56,4 +68,5 @@ void CLI_control_loop(pid_t child_pid)
             break;
         }
     }
+    resetColour();
 }

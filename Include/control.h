@@ -15,6 +15,9 @@ extern "C"{
  */
 void CLI_control_loop(pid_t child_pid);
 
+void setOrange();
+void resetColour();
+
 #ifdef __cplusplus
 }
 #endif
