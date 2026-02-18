@@ -12,6 +12,7 @@
 
 // Project defined libraries. 
 #include "../Include/debug.h"
+#include "../Include/control.h"
 /*
     =========== Core Component ===========
 
@@ -47,11 +48,11 @@ long core_read_memory(pid_t pid, uint64_t address)
 
 /**
  * Writes an 8-byte word to the target's memory address. This is breakpoints are injected and OG isntruction restored. 
- * @param pid PID of target/puppet process.
- * @param  address Hexdecimal address to write into target process.
+ * @param pid PID of target/puppet address.
+ * @param  address Hexadecimal address to write into target process. 
  * @param data The 8-byte word we are writing. 
  * 
- * @returns int 0 success, -1 failure. 
+ * @returns int 0 success, -1 failure.
  */
 int core_write_memory(pid_t pid, uint64_t address, long data)
 {
@@ -59,15 +60,15 @@ int core_write_memory(pid_t pid, uint64_t address, long data)
 }
 
 /**
- * This is the entry of our debugger. Forks the child/puppet process from parent, transforms, and traces it. 
- * Sets a software breakpoint at a user-specified address via CLI.
- *  
- * @param argc Argument count, the number of arguments passed via CLI.
- * @param *argv[] Argument vector, the actual arguments we passed in. 
+ * The entry point. Forks the child/puppet process from parent, transforms, and traces it.
+ * Sets a software breakpoint at a user-specified address via CLI. 
  * 
- * @returns int 0 success. 
+ * @param argc Argument count, the number of arguments passed via CLI. 
+ * @param *argv[] Arugument vector, the actual arguments we passed in. 
+ * 
+ * @returns int 0 sucess. 
  */
-int main(int argc, char *argv[])
+int  main(int argc, char *argv[])
 {
     pid_t child_process;
 
@@ -159,41 +160,7 @@ int main(int argc, char *argv[])
         int loop_count = 0;
 #endif // x86_64
 
-        while (WIFSTOPPED(status)) {
-// ARM64-only: Use PTRACE_GETREGSET with iovec because PTRACE_GETREGS doesn't work on ARM64. 
-#ifdef __aarch64__
-            ptrace(PTRACE_GETREGSET, child_process, NT_PRSTATUS, &io); //NT_PRSTATUS gives us the register set.
-            printf("PC: 0x%llx\n", (unsigned long long)registers.pc);
-
-            // Loop detection: If we see the same PC address repeatedly (50+ times we're likely stuck in libc's exit spin-loop). 
-            unsigned long long current_pc = registers.pc;
-            for (int i = 0; i < 8; i++) {
-                // When detected, use 'PTRACE_CONT' to let the process finish normally instead of single-stepping forever.
-                if (recent_pcs[i] == current_pc) {
-                    loop_count++;
-                    break;
-                }
-            }
-            recent_pcs[pc_index] = current_pc;
-            pc_index = (pc_index + 1) % 8;
-
-            if (loop_count > 100) {
-                printf("Exit loop detected, finishing execution...\n");
-                ptrace(PTRACE_CONT, child_process, NULL, NULL);
-                waitpid(child_process, &status, 0);
-                break;
-            }
-// x86_64: Use PTRACE_GETREGS to fetch all registers including RIP.
-#else
-            // No loop detection needed- x86_64 libc 'exit()' behaves as expected.
-            ptrace(PTRACE_GETREGS, child_process, NULL, &registers);
-            printf("RIP: 0x%llx\n", (unsigned long long)registers.rip);
-            // trace until the process naturally exits.
-#endif
-
-            ptrace(PTRACE_SINGLESTEP, child_process, NULL, NULL);
-            waitpid(child_process, &status, 0);
-        }
+CLI_control_loop(child_process);
 
         printf("Child exited with status %d\n", WEXITSTATUS(status));
 
