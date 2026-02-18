@@ -39,7 +39,7 @@ void CLI_control_loop(pid_t child_pid)
         }
         input[strcspn(input, "\n")] = '\0';
 
-        if(strcspn(input, "go") == 0 || strcmp(input, "g")==0){
+        if(strcmp(input, "go") == 0 || strcmp(input, "g")==0){
             ptrace(PTRACE_SINGLESTEP, child_pid, NULL, NULL);
             waitpid(child_pid, &status, 0);
 
