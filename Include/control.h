@@ -18,10 +18,12 @@ extern "C"{
  * @note Called by core.c after breakpoint is hit.
  */
 void CLI_control_loop(pid_t child_pid);
+
 /**
  * Sets terminal output colour to orange.
- * /
+ */
 void setOrange();
+
 /**
  *  Resets terminal output colour to deafult. 
  */
