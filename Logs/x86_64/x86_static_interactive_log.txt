@@ -1,0 +1,39 @@
+Breakpoint set: 0x401725
+Original content == 0x401725: 0xe0058d48e5894855
+Breakpoint RIP hit: 0x401726 (expected: 0x401726)
+[38;2;255;165;0mRIP: 0x401726
+[dig] RIP: 0x401729
+[dig] RIP: 0x401730
+[dig] RIP: 0x401733
+[dig] RIP: 0x401738
+[dig] RIP: 0x40173f
+[dig] RIP: 0x401742
+[dig] RIP: 0x401747
+[dig] RIP: 0x40174e
+[dig] RIP: 0x401751
+[dig] RIP: 0x4047a0
+[dig] RIP: 0x4047a2
+[dig] RIP: 0x4047a4
+[dig] RIP: 0x4047a5
+[dig] RIP: 0x4047a8
+[dig] RIP: 0x4047a9
+[dig] RIP: 0x4047ad
+[dig] RIP: 0x4010b8
+[dig] RIP: 0x416f80
+[dig] RIP: 0x416f82
+[dig] RIP: 0x416f88
+[dig] RIP: 0x416f8d
+[dig] RIP: 0x416f92
+[dig] RIP: 0x416f98
+[dig] RIP: 0x416f9e
+[dig] RIP: 0x416fa2
+[dig] RIP: 0x416fa4
+[dig] RIP: 0x416fa6
+[dig] RIP: 0x416fa9
+[dig] RIP: 0x4047b2
+[dig] RIP: 0x4047b9
+[dig] Hello, world! :)
+I'm a cute little test program!
+Debug me gently please~
+[dig] Child Exit Status: 0
+[0mChild exited with status 5
