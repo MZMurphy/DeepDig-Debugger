@@ -71,3 +71,12 @@ During this time a remote SSH into my Debian machine and various Debian Trixie d
     - Not yet pushed or committed 
 - Final merge of `feature/breakpoints` into `main`.
 - Prepped presentation structure.
+
+
+## Week 6 [w/c Feburary 16th]
+- Work on `feature/step-over-and-continue` continues. 
+- Trace loop distributed across `core.c` and `control.cpp`
+    - RudamentaryCommand-line Interface (CLI) Added.
+    - `go`, `run`, `exit` commands parse and perform functionality of their corresponding GDB equivalents (`next`, `continue`, `quit`).
+- Fixed bug of empty inout triggering `go`. Will revisit. 
+- Added orange colouring to text via ANSI escape codes. 

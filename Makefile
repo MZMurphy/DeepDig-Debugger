@@ -1,9 +1,12 @@
 CC = gcc
+CXX = g++
 CFLAGS = -Wall
+CXXFLAGS = -Wall
 
 # Debugger files.
 DEBUGGER = Src/debugger
 DEBUGGER_SRC = Src/core.c
+DEBUGGER_SRC_CPP = Src/control.cpp
 
 # Test files.
 TEST_SRC = Test/test_hello.c
@@ -14,8 +17,8 @@ TEST_DYNAMIC = Test/test_hello_dynamic
 
 all: $(DEBUGGER)
 
-$(DEBUGGER): $(DEBUGGER_SRC)
-	$(CC) $(CFLAGS) -o $(DEBUGGER) $(DEBUGGER_SRC)
+$(DEBUGGER): $(DEBUGGER_SRC) $(DEBUGGER_SRC_CPP)
+	$(CXX) $(CFLAGS) -o $(DEBUGGER) $(DEBUGGER_SRC) $(DEBUGGER_SRC_CPP)
 
 # Compile tests.
 tests: $(TEST_STATIC) $(TEST_DYNAMIC)
@@ -23,7 +26,7 @@ tests: $(TEST_STATIC) $(TEST_DYNAMIC)
 $(TEST_STATIC): $(TEST_SRC)
 	$(CC) $(CFLAGS) -static -o $(TEST_STATIC) $(TEST_SRC)
 
-$(TEST_DYNAMIC): $(TEST_SRC)
+$(TEST_DYNAMIC): $(TEST_SRC)let
 	$(CC) $(CFLAGS) -o $(TEST_DYNAMIC) $(TEST_SRC)
 
 # Build the debugger and the tests.
