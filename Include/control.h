@@ -6,6 +6,12 @@
 
 typedef enum { OFF = 0, ON = 1 } Quiet; 
 
+typedef struct {
+    uint64_t address; 
+    long original_data;
+    int active;
+} breakpoint_table;
+
 #ifdef __cplusplus
 extern "C"{
 #endif
