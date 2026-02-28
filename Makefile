@@ -26,7 +26,7 @@ tests: $(TEST_STATIC) $(TEST_DYNAMIC)
 $(TEST_STATIC): $(TEST_SRC)
 	$(CC) $(CFLAGS) -static -o $(TEST_STATIC) $(TEST_SRC)
 
-$(TEST_DYNAMIC): $(TEST_SRC)
+$(TEST_DYNAMIC): $(TEST_SRC)let
 	$(CC) $(CFLAGS) -o $(TEST_DYNAMIC) $(TEST_SRC)
 
 # Build the debugger and the tests.
