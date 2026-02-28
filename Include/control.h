@@ -2,6 +2,9 @@
 #define CONTROL_H
 
 #include <sys/types.h>
+#include <stdint.h>
+
+typedef enum { OFF = 0, ON = 1 } Quiet; 
 
 #ifdef __cplusplus
 extern "C"{
@@ -12,11 +15,24 @@ extern "C"{
  * Accepts user commands (go, run, qut) and controls the target process.
  *
  * @param child_pid  PID of the target (puppet) process, must already be stopped.
+ * @note Called by core.c after breakpoint is hit.
  */
 void CLI_control_loop(pid_t child_pid);
 
+/**
+ * Sets terminal output colour to orange.
+ */
 void setOrange();
+
+/**
+ *  Resets terminal output colour to deafult. 
+ */
 void resetColour();
+
+// Below are defined in core.c.
+
+long core_read_memory(pid_t pid, uint64_t address);
+int core_write_memory(pid_t pid, uint64_t address, long data);
 
 #ifdef __cplusplus
 }
