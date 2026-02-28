@@ -2,7 +2,7 @@
 #define CONTROL_H
 
 #include <sys/types.h>
-
+#include <stdint.h>
 #ifdef __cplusplus
 extern "C"{
 #endif
@@ -17,6 +17,9 @@ void CLI_control_loop(pid_t child_pid);
 
 void setOrange();
 void resetColour();
+
+long core_read_memory(pid_t pid, uint64_t address);
+int core_write_memory(pid_t pid, uint64_t address, long data);
 
 #ifdef __cplusplus
 }
