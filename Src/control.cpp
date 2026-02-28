@@ -10,6 +10,16 @@
 // Project defined libraries. 
 #include "../Include/control.h"
 #include "../Include/debug.h"
+/*
+    =========== Control Component ===========
+
+    Purpose: Control....
+    ...
+   
+    Current: RIP/PC read, single-step without control of a given binary,memory read and write (PEEK/POKE, and software breakpoint insertions for AMD)
+    ...
+    =========== Core Component ===========
+*/
 
 
 void setOrange()
