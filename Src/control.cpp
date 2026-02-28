@@ -5,7 +5,8 @@
 #include <sys/wait.h>
 #include <sys/user.h>
 #include <iostream>
-#include <stdint.h> // For uint64_t;
+#include <stdint.h> // For uint64_t
+#include <unistd.h> // For isatty()
 
 // Project defined libraries. 
 #include "../Include/control.h"
@@ -13,30 +14,40 @@
 /*
     =========== Control Component ===========
 
-    Purpose: Control....
+    Purpose: Dictates how the debugger manages the execution of the progrma via parsed user input.
+    This control includes operations such as step-over (go), step-in (dig), set breakpoint, set watchpoint, continue (run), etc.
     ...
    
-    Current: RIP/PC read, single-step without control of a given binary,memory read and write (PEEK/POKE, and software breakpoint insertions for AMD)
+    Current: Starts interactive control loop for the debugger.
+    User commands accepted (go, run, exit) and controls the target process.
     ...
-    =========== Core Component ===========
+    =========== Control Component ===========
 */
 
 
 void setOrange()
 {
     // 24-bit RGB ANSI escape code for orange (RGB: 255,165,0)
-    std::cout << "\033[38;2;255;165;0m";
+    if(isatty(STDOUT_FILENO)){
+        std::cout << "\033[38;2;255;165;0m";
+    } 
 }
 
 void resetColour()
 {
-    std::cout << "\033[0m";
+    if(isatty(STDOUT_FILENO)){
+        std::cout << "\033[0m";
+    }
 }
 
-
-enum Quiet{OFF, ON}; // OFF = 0, ON = 1;
-
-// Prints AND returns the value now.
+/** 
+ * Reads and returns the current instruction pointer (RIP/PC) of the the target process. 
+ * 
+ * @param child_pid PID of the target process, must already be stoppped.
+ * @param quiet OFF = print the value to stdout, ON = silent.
+ * @returns uint64_t, the current RIP(x86_64) or PC(ARM64) value.
+ * 
+*/
 static uint64_t get_current_rip(pid_t child_pid, Quiet quiet)
 {                                                                                                                                                                                                        
     struct user_regs_struct regs;                                                                                                                                                                        
@@ -59,11 +70,7 @@ static uint64_t get_current_rip(pid_t child_pid, Quiet quiet)
     #endif
 }
 
-
-
-
-// called by core.c  
-void CLI_control_loop(pid_t child_pid)
+void CLI_control_loop(pid_t child_pid) // Called by core.c.
 {
     int status;
     char input[32];
@@ -94,8 +101,8 @@ void CLI_control_loop(pid_t child_pid)
             unsigned char first_byte = (unsigned char)(instruction & 0xFF);
 
             if(first_byte == 0xE8){
-                // It's a direct CALL (5 bytes: 0xE8 + 4 byte relative address)
-                // Set temp breakpoint at the instruction after the CALL
+                // It's a direct CALL (5 bytes: 0xE8 + 4 byte relative address).
+                // Set temp breakpoint at the instruction after the CALL.
                 uint64_t next_rip = rip +5;
                 long original = core_read_memory(child_pid, next_rip);
                 long with_breakpoint = (original & ~0xFF) | 0xCC;
