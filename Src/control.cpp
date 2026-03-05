@@ -75,6 +75,12 @@ void CLI_control_loop(pid_t child_pid) // Called by core.c.
     int status;
     char input[32];
     setOrange();
+    printf("   ___                  ___ _       \n");
+    printf("   /   \\___  ___ _ __   /   (_) __ _ \n");
+    printf("  / /\\ / _ \\/ _ \\ '_ \\ / /\\ / |/ _` |\n");
+    printf(" / /_//  __/  __/ |_) / /_//| | (_| |\n");
+    printf("/___,' \\___|\\___| .__/___,' |_|\\__, |\n");
+    printf("                |_|            |___/ \n\n");
     get_current_rip(child_pid, OFF);
 
     while(1){
