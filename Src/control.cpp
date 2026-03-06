@@ -40,6 +40,27 @@ void resetColour()
     }
 }
 
+// Static helper funcs
+
+static int bp_free_check(breakpoint_table* breakpoint_cache_array, int capacity)
+{
+    for(int i =0; i < capacity; i++)
+    {
+        if(!breakpoint_cache_array[i].active){return i;}
+    }
+    return -1;
+}
+
+
+static int bp_find_address(breakpoint_table* breakpoint_cache_array, int capacity, uint64_t address)
+{
+    for(int i = 0; i < capacity; i++)
+    {
+        if(breakpoint_cache_array[i].active && breakpoint_cache_array[i].address == address){return i;}
+    }
+    return -1;
+}
+
 /** 
  * Reads and returns the current instruction pointer (RIP/PC) of the the target process. 
  * 
@@ -81,8 +102,9 @@ void CLI_control_loop(pid_t child_pid) // Called by core.c.
     printf(" / /_//  __/  __/ |_) / /_//| | (_| |\n");
     printf("/___,' \\___|\\___| .__/___,' |_|\\__, |\n");
     printf("                |_|            |___/ \n\n");
-    get_current_rip(child_pid, OFF);
 
+    get_current_rip(child_pid, OFF);
+    
     while(1){
         printf("[dig] ");
         if(fgets(input, sizeof(input), stdin)== NULL){
