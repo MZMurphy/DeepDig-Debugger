@@ -61,6 +61,44 @@ static int bp_find_address(breakpoint_table* breakpoint_cache_array, int capacit
     return -1;
 }
 
+
+
+void bp_list(breakpoint_table* breakpoint_cache_array, int count)
+{
+    if(count == 0){
+        printf(" No active breakpoints.\n");
+        return;
+    }
+
+    for(int i = 0; i < count; i++)
+    {
+        if(breakpoint_cache_array[i].active){
+            printf("[%d] 0x%llx\n", i, (unsigned long long)breakpoint_cache_array[i].address);
+        }
+    }
+}
+
+
+void bp_hit(pid_t pid, breakpoint_table* breakpoint_cache_array, int count){
+    struct user_regs_struct regs;
+    ptrace(PTRACE_GETREGS, pid, NULL, &regs);
+    uint64_t address_hit = regs.rip-1;
+    int index = bp_find_address(breakpoint_cache_array, count, address_hit);
+
+    if(index < 0){
+        printf("SIGTRAP @ 0x%llx (W/O matching breakpoint)\n", (unsigned long long)regs.rip);
+        return;
+    }
+
+    printf("Brekpoint %d hit @ 0x%llx\n", index, (unsigned long long)address_hit);
+    core_write_memory(pid, address_hit, breakpoint_cache_array[index].original_data);
+    regs.rip -= 1; // decrement
+    ptrace(PTRACE_SETREGS, pid, NULL, &regs);
+    int status;
+    ptrace(PTRACE_SINGLESTEP, pid, NULL, NULL);
+    waitpid(pid, &status, 0);
+    core_write_memory(pid, address_hit, (breakpoint_cache_array[index].original_data & ~0xFF) | 0xCC);
+}
 /** 
  * Reads and returns the current instruction pointer (RIP/PC) of the the target process. 
  * 
@@ -91,7 +129,7 @@ static uint64_t get_current_rip(pid_t child_pid, Quiet quiet)
     #endif
 }
 
-void CLI_control_loop(pid_t child_pid) // Called by core.c.
+void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array, int* count, int* capacity) // Called by core.c.
 {
     int status;
     char input[32];
@@ -158,13 +196,30 @@ void CLI_control_loop(pid_t child_pid) // Called by core.c.
                 break;
             }
             get_current_rip(child_pid, OFF);
-        } else if (strcmp(input, "run") == 0 || strcmp(input, "r")==0){ // Continue:. 
+        } else if (strcmp(input, "run") == 0 || strcmp(input, "r")==0){ // Continue.
             ptrace(PTRACE_CONT, child_pid, NULL, NULL);
             waitpid(child_pid, &status, 0);
-        } else if (strcmp(input, "exit") == 0 || strcmp(input, "e")==0){ // Quit:. 
+            if(WIFSTOPPED(status) && WSTOPSIG(status) == SIGTRAP){
+                bp_hit(child_pid, *breakpoint_cache_array, *count);
+                get_current_rip(child_pid, OFF);
+            } else if(!WIFSTOPPED(status)){
+                printf("Child exited: %d\n", WEXITSTATUS(status));
+                break;
+            }
+        } else if(strncmp(input, "halt ", 5) == 0 || strncmp(input, "h ", 2) == 0){ // Set breakpoint.
+            uint64_t addr = strtoull(strchr(input, ' ') + 1, NULL, 0);
+            bp_set(child_pid, breakpoint_cache_array, count, capacity, addr);
+        } else if(strncmp(input, "delete ", 7) == 0 || strncmp(input, "del ", 4) == 0){ // Remove breakpoint.
+            int index;
+            sscanf(strchr(input, ' ') + 1, "%d", &index);
+            bp_delete(child_pid, *breakpoint_cache_array, count, index);
+        } else if(strcmp(input, "info") == 0 || strcmp(input, "i") == 0){ // List breakpoints.
+            bp_list(*breakpoint_cache_array, *count);
+        } else if (strcmp(input, "exit") == 0 || strcmp(input, "e")==0){ // Quit.
             printf("Terminating debug\n");
             break;
         }
     }
+    free(*breakpoint_cache_array);
     resetColour();
 }
