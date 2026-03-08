@@ -8,7 +8,6 @@
 #include <errno.h>
 #include <linux/elf.h>  // For NT_PRSTATUS (ARM64).
 #include <sys/uio.h>    // For iovec (ARM64).
-#include <stdbool.h>
 
 // Project defined libraries. 
 #include "../Include/debug.h"
@@ -98,58 +97,27 @@ int  main(int argc, char *argv[])
     } else if (child_process > 0) {
         // Parent process (debugger).
         int status;
+#ifdef __aarch64__
         struct user_regs_struct registers;
         struct iovec io;
         io.iov_base = &registers;
         io.iov_len = sizeof(registers);
+#endif
 
         waitpid(child_process, &status, 0);
 
         // test_memory() ot be called here in placeholder ./Test/test_memory.
 
-        // User input 8-byte address.
-        uint64_t breakpoint_address = 0;
-        bool breakpoint_flag = false;
-        long original_address_content = 0;
-        // original_address_content & ~0xFF... zeroes out the lowest byte, keeps the other 7 intact          
-        long breakpoint_content = 0; // Example: if original is 0x8949ed31fa1e0ff3, result is 0x8949ed31fa1e0fcc.                                           
+        breakpoint_table* breakpoint_cache_array = (breakpoint_table*)calloc(BP_CACHE_INITIAL_CAPACITY, sizeof(breakpoint_table));
+        int bp_count = 0;
+        int bp_capacity = BP_CACHE_INITIAL_CAPACITY;
 
-        if(argc >= 3){
-            breakpoint_address = strtoull(argv[2], NULL, 0); // Convert provided hex address string to 8-byte/64-bit/word address.
-            breakpoint_flag = true; 
-            printf("Breakpoint set: 0x%llx\n", (unsigned long long)breakpoint_address);
-
-            // Keep OG data as we're about to destory the first byte.
-            // 0xCC sets the lowest byte to 0xCC (int3)     
-            original_address_content = core_read_memory(child_process, breakpoint_address);
-            breakpoint_content = (original_address_content & ~0xFF) | 0xCC;
-            printf("Original content == 0x%llx: 0x%lx\n", (unsigned long long)breakpoint_address, original_address_content);
-            // Write the breakpoint into memory.
-            core_write_memory(child_process, breakpoint_address, breakpoint_content);
+        if(argc  >= 3){
+            uint64_t breakpoint_address = strtoull(
+                argv[2], NULL, 0);
+            bp_set(child_process, &breakpoint_cache_array, &bp_count, &bp_capacity, breakpoint_address);
         }
-        ptrace(PTRACE_CONT, child_process, NULL, NULL);
-        waitpid(child_process, &status, 0);
-
-        if(WIFSTOPPED(status) && WSTOPSIG(status) == SIGTRAP){
-            // grab registers
-            struct user_regs_struct breakpoint_regs;
-            ptrace(PTRACE_GETREGS, child_process, NULL, &breakpoint_regs);
-            printf("Breakpoint RIP hit: 0x%llx (expected: 0x%llx)\n", (unsigned long long)breakpoint_regs.rip, (unsigned long long)(breakpoint_address + 1));
-
-            // Save og instruction
-            core_write_memory(child_process, breakpoint_address, original_address_content);
-            breakpoint_regs.rip -= 1;
-            ptrace(PTRACE_SETREGS, child_process, NULL, &breakpoint_regs);
-
-
-            // Single-step to restored instruction
-            ptrace(PTRACE_SINGLESTEP, child_process, NULL, NULL);
-            waitpid(child_process, &status, 0);
-            // Reinject the breakpoint
-            core_write_memory(child_process, breakpoint_address, breakpoint_content);
-            
-
-        }
+    
 
 // ARM64-only: Loop detection state.
 #ifdef __aarch64__
@@ -161,7 +129,7 @@ int  main(int argc, char *argv[])
         int loop_count = 0;
 #endif // x86_64
 
-CLI_control_loop(child_process);
+        CLI_control_loop(child_process, &breakpoint_cache_array, &bp_count, &bp_capacity);
 
         printf("Child exited with status %d\n", WEXITSTATUS(status));
 
