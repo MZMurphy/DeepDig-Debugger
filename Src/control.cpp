@@ -68,6 +68,7 @@ void bp_set(pid_t pid, breakpoint_table** breakpoint_cache_array, int* count, in
     if(*count == *capacity){
         int new_capacity = *capacity * 2; // Double capacity of cache array.
         *breakpoint_cache_array = (breakpoint_table*)realloc(*breakpoint_cache_array, sizeof(breakpoint_table) * new_capacity);
+        if(*breakpoint_cache_array == NULL){perror("realloc failed"); exit(1);} // NULL check.
         memset(*breakpoint_cache_array + *capacity, 0, sizeof(breakpoint_table) * (*capacity));
         *capacity = new_capacity;
     }
@@ -87,7 +88,7 @@ void bp_set(pid_t pid, breakpoint_table** breakpoint_cache_array, int* count, in
 
 void bp_delete(pid_t pid, breakpoint_table* breakpoint_cache_array, int* count, int index)
 {
-    if(index < 0 || index >= *count || !breakpoint_cache_array[index].active){
+    if(index < 0 || index >= *capacity || !breakpoint_cache_array[index].active){
         printf(
         "================================\n"
         "No active breakpoints @ index %d\n"
@@ -135,7 +136,7 @@ void bp_hit(pid_t pid, breakpoint_table* breakpoint_cache_array, int count){
         return;
     }
 
-    printf("Brekpoint %d hit @ 0x%llx\n", index, (unsigned long long)address_hit);
+    printf("Breakpoint %d hit @ 0x%llx\n", index, (unsigned long long)address_hit);
     core_write_memory(pid, address_hit, breakpoint_cache_array[index].original_data);
     regs.rip -= 1; // decrement
     ptrace(PTRACE_SETREGS, pid, NULL, &regs);
