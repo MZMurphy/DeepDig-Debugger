@@ -61,7 +61,39 @@ static int bp_find_address(breakpoint_table* breakpoint_cache_array, int capacit
     return -1;
 }
 
+// C mem and size funcs required as we init breakpoint_cache_array in core.c
+// Could use a vector in the future but curerntly this lower level apporach is better for my own understanding.
+void bp_set(pid_t pid, breakpoint_table** breakpoint_cache_array, int* count, int* capacity, uint64_t address)
+{
+    if(*count == *capacity){
+        int new_capacity = *capacity * 2; // Double capacity of cache array.
+        *breakpoint_cache_array = (breakpoint_table*)realloc(*breakpoint_cache_array, sizeof(breakpoint_table) * new_capacity);
+        memset(*breakpoint_cache_array + *capacity, 0, sizeof(breakpoint_table) * (*capacity));
+        *capacity = new_capacity;
+    }
+    int index = bp_free_check(*breakpoint_cache_array, *capacity);
+    long original = core_read_memory(pid, address);
+    core_write_memory(pid, address, (original & ~0xFF) | 0xCC);
+    (*breakpoint_cache_array)[index].address = address;
+    (*breakpoint_cache_array)[index].original_data = original;
+    (*breakpoint_cache_array)[index].active = 1;
+    (*count)++;
+    printf("Breakpoint %d set @ 0x%llx\n", index, (unsigned long long)address);
 
+}
+
+
+void bp_delete(pid_t pid, breakpoint_table* breakpoint_cache_array, int* count, int index)
+{
+    if(index < 0 || index >= *count || !breakpoint_cache_array[index].active){
+        printf("No active breakpoints @ index %d", index);
+        return;
+    }
+    core_write_memory(pid, breakpoint_cache_array[index].address, breakpoint_cache_array[index].original_data);
+    breakpoint_cache_array[index].active = 0;
+    (*count)--;
+    printf("Breakpoint @ index %d removed", index);
+}
 
 void bp_list(breakpoint_table* breakpoint_cache_array, int count)
 {

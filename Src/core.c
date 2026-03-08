@@ -97,10 +97,12 @@ int  main(int argc, char *argv[])
     } else if (child_process > 0) {
         // Parent process (debugger).
         int status;
+#ifdef __aarch64__
         struct user_regs_struct registers;
         struct iovec io;
         io.iov_base = &registers;
         io.iov_len = sizeof(registers);
+#endif
 
         waitpid(child_process, &status, 0);
 
@@ -111,15 +113,11 @@ int  main(int argc, char *argv[])
         int bp_capacity = BP_CACHE_INITIAL_CAPACITY;
 
         if(argc  >= 3){
-            uint64_t breakpoint_address = strtoull(argv[2], NULL, 0);
+            uint64_t breakpoint_address = strtoull(
+                argv[2], NULL, 0);
             bp_set(child_process, &breakpoint_cache_array, &bp_count, &bp_capacity, breakpoint_address);
         }
-        ptrace(PTRACE_CONT, child_process, NULL, NULL);
-        waitpid(child_process, &status, 0);
-
-        if(WIFSTOPPED(status) && WSTOPSIG(status) == SIGTRAP){
-            bp_hit(child_process, breakpoint_cache_array, bp_count);
-        }
+    
 
 // ARM64-only: Loop detection state.
 #ifdef __aarch64__
