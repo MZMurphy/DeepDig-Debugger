@@ -78,36 +78,49 @@ void bp_set(pid_t pid, breakpoint_table** breakpoint_cache_array, int* count, in
     (*breakpoint_cache_array)[index].original_data = original;
     (*breakpoint_cache_array)[index].active = 1;
     (*count)++;
-    printf("Breakpoint %d set @ 0x%llx\n", index, (unsigned long long)address);
-
+    printf(
+    "==========================\n"
+    "Breakpoint %d set @ 0x%llx\n"
+    "==========================\n", index, (unsigned long long)address);
 }
 
 
 void bp_delete(pid_t pid, breakpoint_table* breakpoint_cache_array, int* count, int index)
 {
     if(index < 0 || index >= *count || !breakpoint_cache_array[index].active){
-        printf("No active breakpoints @ index %d", index);
+        printf(
+        "================================\n"
+        "No active breakpoints @ index %d\n"
+        "================================\n",
+        index);
         return;
     }
     core_write_memory(pid, breakpoint_cache_array[index].address, breakpoint_cache_array[index].original_data);
     breakpoint_cache_array[index].active = 0;
     (*count)--;
-    printf("Breakpoint @ index %d removed", index);
+    printf(
+    "=============================\n"
+    "Breakpoint @ index %d removed\n"
+    "=============================\n", index);
 }
 
 void bp_list(breakpoint_table* breakpoint_cache_array, int count)
 {
     if(count == 0){
-        printf(" No active breakpoints.\n");
+        printf(
+        "======================\n"
+        "No active breakpoints.\n"
+        "======================\n");
         return;
     }
-
+    printf("================================\n");
     for(int i = 0; i < count; i++)
     {
         if(breakpoint_cache_array[i].active){
             printf("[%d] 0x%llx\n", i, (unsigned long long)breakpoint_cache_array[i].address);
         }
     }
+    printf("================================\n");
 }
 
 
