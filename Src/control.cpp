@@ -88,7 +88,7 @@ void bp_set(pid_t pid, breakpoint_table** breakpoint_cache_array, int* count, in
 
 void bp_delete(pid_t pid, breakpoint_table* breakpoint_cache_array, int* count, int index)
 {
-    if(index < 0 || index >= *capacity || !breakpoint_cache_array[index].active){
+    if(index < 0 || index >= *count || !breakpoint_cache_array[index].active){
         printf(
         "================================\n"
         "No active breakpoints @ index %d\n"

@@ -22,9 +22,7 @@ extern "C"{
 
 link_context* link_load(const char* path)
 
-uint64_t link_resolve(link_context* context, const char* name)
 
-void link_free(link_context* context);
  
 #ifdef __cplusplus
 }
