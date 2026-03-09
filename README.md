@@ -1,22 +1,39 @@
-# Single-threaded C/C++ Debugger with Command-line Visulisations for Linux
+# DeepDig - Single-threaded C/C++ Debugger with Command-line Visulisations for Linux
 
-## Instructions for use:
-1. ### Build the Debugger:  
-from top level directory... [/mm1053/]
+## Build  
+from top level directory`/mm1053/`
 ```bash
-make build 
+make build # This builds the debugger and test binaries.
 ```
-### 2. Run against a compiled target binary/program:
+
+Alternatively....
+```bash
+make tests #  Builds tests only.
+make # build debugger only.
+```
+## Usage
+
+### Launch against a target binary
 ```bash
 ./Src/debugger ./Test/<target_name>
 ```
+### Launch with an initial breakpoint address
+```
+./Src/debugger ./Test/<target_bin> 0x[ADDRESS]
+```
+### CLI Commands
 
-This single-steps through the target and prints the instruction pointer at each step (RIP on x86_64, PC on ARM_64).
+| Command | Short | Description |
+| :-------- | :-------- | :-------- |
+| dig | d | Step-into: single-step one instruction |
+| go | g | Step-over: skip CALL instructions |
+| run | r | Continue execution until next breakpoint |
+| halt <addr> | h <addr> | Set software breakpoint at hex address |
+| delete <n> | del <n> | Remove breakpoint at index n |
+| info | i | List all active breakpoints |
+| exit | e | Terminate debugger |
 
-### 3. Run with a softwre breakpoint [static binaries]! 
-
-First, find desired ADDRESS via `readelf -s ./path/<target_static_name> | grep -w main`.
-
+### Finding function addresses (until symbol resolution is merged)
 ```bash
 1. readelf -s ./path/<target_static_name> | grep -w main # If address is 0000000000401725, copy 401725.
 
@@ -32,6 +49,10 @@ First, find desired ADDRESS via `readelf -s ./path/<target_static_name> | grep -
 
 ## Project Structure
 - `Src/core.c` - Core debugger component.
+- `Src/control.cpp` - Produces CLI and parses user-inputs
+- `Src/link.c` - Responsible for ELF and DWARF symbol linking (function names, variable names, code line numbers)
+- `Include/control.h` - shared declarations for control component
+- `Include/link.h` - shared declarations for link component
 - `Test/` - Test programs for debugging examples and developoment of debugger.
 - `Makefile` - Build automation
 
