@@ -56,7 +56,8 @@ During this time a remote SSH into my Debian machine and various Debian Trixie d
 - Functional Requirements addressed: FR-9 (partial~ mechanism works, pending DWARF/line number resolution!), FR-17 (memory read/write, verified).
     - This is a large feature, that is it's whole requires many disparate FR to be implmeneted and working. 
 
-## Week 4 [w/c Feburary 2nd]
+
+## Week 4 [w/c Feburary 2nd]
 - Authorised absence this week which impacted work
 - Refactors for branch `feature/breakpoints` merger into `main` .
 - Merged `feature/breakpoints` into `main` via MR 7! 
@@ -80,3 +81,26 @@ During this time a remote SSH into my Debian machine and various Debian Trixie d
     - `go`, `run`, `exit` commands parse and perform functionality of their corresponding GDB equivalents (`next`, `continue`, `quit`).
 - Fixed bug of empty inout triggering `go`. Will revisit. 
 - Added orange colouring to text via ANSI escape codes. 
+
+
+## Week 7 [w/c Feburary 23rd]
+- Tested `feature/step-over-and-conintue`.
+- Merged `feature/step-over-and-continue` into main.
+- Added ASCII splash on `CLI_control_loop` entry.
+- Added quality of life featrure suppressed ANSI codes when output is redirected
+    - AKA `isatty()` check on `setOrange()` and `resetColour()`
+- Created `feature/breakpoint-managment` branch.
+- Designed `breakpoint_cache_array`.
+- FR-8 confirmed working
+
+## Week 8 [w/c March 2nd]
+- FRs Done: FR-6 (continue), FR-12(list bp), FR-13(remove bp), FR-9 partial (software breakpoints at raw addresses)
+- Implemented `bp_set()`, `bp_delete`, `bp_hit`, `bp_list`.
+    - `bp_set()`
+    - `bp_delete()`
+    - `bp_hit()`
+    - `bp_list()`
+- Used above functions to add CLI loop commands `halt`, `delete`, `info`.
+- Merged `feature/breakpoint-management` into `main`.
+- Created `feature/symbol-linking-ELF` & plan
+- plan for `feature/symbol-linking-DWARF`
