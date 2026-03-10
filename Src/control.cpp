@@ -256,7 +256,16 @@ void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array
             char* arg = strchr(input, ' ') + 1;
             uint64_t address = link_resolve(symbol_context, arg);
             if(address == 0){ address = strtoull(arg, NULL, 0); }
-            bp_set(child_pid, breakpoint_cache_array, count, capacity, address);
+            if(address == 0){
+                printf(
+                "\033[38;2;255;0;0m"
+                "==========================\n"
+                "!! symbol not found: %s !!\n"
+                "==========================\n", arg);
+                setOrange();
+            } else {
+                bp_set(child_pid, breakpoint_cache_array, count, capacity, address);
+            }
         } else if(strncmp(input, "delete ", 7) == 0 || strncmp(input, "del ", 4) == 0){ // Remove breakpoint.
             int index;
             sscanf(strchr(input, ' ') + 1, "%d", &index);
