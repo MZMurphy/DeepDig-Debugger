@@ -3,7 +3,7 @@
 
 #include <sys/types.h>
 #include <stdint.h>
-
+#include "../Include/link.h"
 #define BP_CACHE_INITIAL_CAPACITY 8
 
 typedef enum { OFF = 0, ON = 1 } Quiet; 
@@ -25,9 +25,7 @@ extern "C"{
  * @param child_pid  PID of the target (puppet) process, must already be stopped.
  * @note Called by core.c after breakpoint is hit.
  */
-void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array, int* count, int* capacity);
-
-
+void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array, int* count, int* capacity, link_context* symbol_context);
 
 void bp_set(pid_t pid, breakpoint_table** breakpoint_cache_array, int* count, int* capacity, uint64_t address);
 
