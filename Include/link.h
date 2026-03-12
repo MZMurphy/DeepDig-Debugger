@@ -2,6 +2,7 @@
 #define LINK_H
 
 #include <stdint.h>
+#include <sys/types.h>
 
 
 typedef struct{
@@ -12,6 +13,9 @@ typedef struct{
 typedef struct{
     symbol_entry* symbols;
     int count;
+    // For dynamic binaries.
+    int is_pie;  
+    uint64_t base_address;
 }link_context;
 
 
@@ -21,6 +25,8 @@ extern "C"{
 #endif
 
 link_context* link_load(const char* path);
+
+void link_set_base(link_context* context, pid_t pid, const char* path);
 
 uint64_t link_resolve(link_context* context, const char* name);
 

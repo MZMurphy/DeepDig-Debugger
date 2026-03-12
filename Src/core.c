@@ -110,10 +110,12 @@ int  main(int argc, char *argv[])
         // test_memory() ot be called here in placeholder ./Test/test_memory.
 
 
-        // Load symbol tablebefore the breakpoints are setup.
+        // Load symbol table before the breakpoints are setup.
         link_context* symbol_context = link_load(argv[1]);
         if(symbol_context == NULL){
             fprintf(stderr, "Symbol resolution not working.\n");
+        } else {
+            link_set_base(symbol_context, child_process, argv[1]);
         }
         breakpoint_table* breakpoint_cache_array = (breakpoint_table*)calloc(BP_CACHE_INITIAL_CAPACITY, sizeof(breakpoint_table));
         int bp_count = 0;
