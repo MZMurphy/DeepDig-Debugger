@@ -12,6 +12,7 @@
 // Project defined libraries. 
 #include "../Include/debug.h"
 #include "../Include/control.h"
+#include "../Include/link.h"
 /*
     =========== Core Component ===========
 
@@ -108,6 +109,12 @@ int  main(int argc, char *argv[])
 
         // test_memory() ot be called here in placeholder ./Test/test_memory.
 
+
+        // Load symbol tablebefore the breakpoints are setup.
+        link_context* symbol_context = link_load(argv[1]);
+        if(symbol_context == NULL){
+            fprintf(stderr, "Symbol resolution not working.\n");
+        }
         breakpoint_table* breakpoint_cache_array = (breakpoint_table*)calloc(BP_CACHE_INITIAL_CAPACITY, sizeof(breakpoint_table));
         int bp_count = 0;
         int bp_capacity = BP_CACHE_INITIAL_CAPACITY;
@@ -129,7 +136,10 @@ int  main(int argc, char *argv[])
         int loop_count = 0;
 #endif // x86_64
 
-        CLI_control_loop(child_process, &breakpoint_cache_array, &bp_count, &bp_capacity);
+        CLI_control_loop(child_process, &breakpoint_cache_array, &bp_count, &bp_capacity, symbol_context);
+
+        // free symbol table
+        if(symbol_context != NULL){link_free(symbol_context);}
 
         printf("Child exited with status %d\n", WEXITSTATUS(status));
 

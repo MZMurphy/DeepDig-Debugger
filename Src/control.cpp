@@ -88,7 +88,7 @@ void bp_set(pid_t pid, breakpoint_table** breakpoint_cache_array, int* count, in
 
 void bp_delete(pid_t pid, breakpoint_table* breakpoint_cache_array, int* count, int index)
 {
-    if(index < 0 || index >= *capacity || !breakpoint_cache_array[index].active){
+    if(index < 0 || index >= *count || !breakpoint_cache_array[index].active){
         printf(
         "================================\n"
         "No active breakpoints @ index %d\n"
@@ -175,7 +175,7 @@ static uint64_t get_current_rip(pid_t child_pid, Quiet quiet)
     #endif
 }
 
-void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array, int* count, int* capacity) // Called by core.c.
+void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array, int* count, int* capacity, link_context* symbol_context) // Called by core.c.
 {
     int status;
     char input[32];
@@ -253,8 +253,19 @@ void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array
                 break;
             }
         } else if(strncmp(input, "halt ", 5) == 0 || strncmp(input, "h ", 2) == 0){ // Set breakpoint.
-            uint64_t addr = strtoull(strchr(input, ' ') + 1, NULL, 0);
-            bp_set(child_pid, breakpoint_cache_array, count, capacity, addr);
+            char* arg = strchr(input, ' ') + 1;
+            uint64_t address = link_resolve(symbol_context, arg);
+            if(address == 0){ address = strtoull(arg, NULL, 0); }
+            if(address == 0){
+                printf(
+                "\033[38;2;255;0;0m"
+                "==========================\n"
+                "!! symbol not found: %s !!\n"
+                "==========================\n", arg);
+                setOrange();
+            } else {
+                bp_set(child_pid, breakpoint_cache_array, count, capacity, address);
+            }
         } else if(strncmp(input, "delete ", 7) == 0 || strncmp(input, "del ", 4) == 0){ // Remove breakpoint.
             int index;
             sscanf(strchr(input, ' ') + 1, "%d", &index);
