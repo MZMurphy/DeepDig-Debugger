@@ -21,6 +21,192 @@
 
 
 
+static void dwarf_parse_lines(link_context* context, uint8_t* data, uint64_t section_size)
+{
+    uint8_t* data_ptr = data;
+    uint8_t* data_end = data + section_size;
+
+    while(data_ptr < data_end){
+        // PARSE COMPILATION UNIT HEADER.
+        // Multiple compilation units can be contained back to back in a .debug_line section.
+        // Each starts with a length field so we know where the next one begins.
+        uint32_t unit_length = *(uint32_t*)data_ptr; data_ptr += 4;
+        uint8_t* unit_end    = data_ptr + unit_length;
+
+        uint16_t version = *(uint16_t*)data_ptr; data_ptr += 2;
+        if(version != 4){
+            fprintf(stderr, "dwarf_parse_lines: unsupported DWARF version %d (expected 4)\n", version);
+            data_ptr = unit_end;
+            continue;
+        }
+
+        data_ptr += 4; // header_length. skip, we track position manually.
+
+        uint8_t minimum_instruction_length = *data_ptr++;
+        uint8_t maximum_operations_per_instruction = *data_ptr++; // Required by DWARF 4, not used here.
+        uint8_t default_is_stmt = *data_ptr++;
+        int8_t  line_base = (int8_t)*data_ptr++;
+        uint8_t line_range = *data_ptr++;
+        uint8_t opcode_base = *data_ptr++;
+
+        // Skip standard opcode lengths table (one byte per opcode, opcodes 1 to opcode_base-1).
+        data_ptr += opcode_base - 1;
+
+        // READ INCLUDE DIRECTORIES.
+        // 1-indexed in DWARF 4. Index 0 is the compilation directory, not stored here.
+        // Placeholder at [0] keeps indexing correct without offset arithmetic later.
+        char* include_directories[256];
+        int directory_count = 1;
+        include_directories[0] = (char*)"";
+        while(*data_ptr != 0){
+            include_directories[directory_count++] = (char*)data_ptr;
+            while(*data_ptr != 0){ data_ptr++; }
+            data_ptr++; // consume null terminator.
+        }
+        data_ptr++; // consume the empty string that terminates the directory list.
+
+        // READ FILE NAME TABLE.
+        // Each entry: name (string), dir_index (ULEB128), mod_time (ULEB128), file_size (ULEB128).
+        // 1-indexed for the same reason as directories. Terminated by a null byte.
+        char* filenames[256];
+        int filename_count = 1;
+        filenames[0] = (char*)"";
+        while(*data_ptr != 0){
+            filenames[filename_count++] = (char*)data_ptr;
+            while(*data_ptr != 0){ data_ptr++; } data_ptr++; // consume name.
+            while(*data_ptr & 0x80){ data_ptr++; } data_ptr++; // dir_index ULEB128.
+            while(*data_ptr & 0x80){ data_ptr++; } data_ptr++; // mod_time ULEB128.
+            while(*data_ptr & 0x80){ data_ptr++; } data_ptr++; // file_size ULEB128.
+        }
+        data_ptr++; // consume the null byte that terminates the file name table.
+
+        // INIT STATE MACHINE REGISTERS
+        uint64_t state_machine_address = 0; // Current machine address.
+        uint32_t state_machine_line = 1;    // Current source line number
+        uint32_t state_machine_file = 1; // Index into the file name table above.
+        int state_machine_is_stmt = default_is_stmt; // Marks rec breakpoint locations.
+         // ^^ These are the DWARF 4 default values at the start of each compilation unit.
+        
+        while(data_ptr < unit_end){
+            uint8_t opcode = *data_ptr++;
+
+            if(opcode >= opcode_base){  // Encodes both an address advance adn a line advcance in a single vyte.
+                int adjusted_opcode = opcode - opcode_base;
+                state_machine_address += (adjusted_opcode / line_range) * minimum_instruction_length;
+                state_machine_line += line_base + (adjusted_opcode % line_range);
+
+                // Emit row into line table.
+
+                context->lines = (line_entry*)realloc(context->lines, sizeof(line_entry) * (context->line_count + 1));
+                context->lines[context->line_count].filename = strdup(filenames[state_machine_file]);
+                context->lines[context->line_count].line = state_machine_line;
+                context->lines[context->line_count].address = state_machine_address;
+                context->line_count++;
+            } else if (opcode == 0) {
+                // OPCODE EXTENDED
+                uint64_t extended_opcode_len = 0;
+                int shift = 0;
+                uint8_t byte;
+                do{
+                    byte = *data_ptr++; // read next byte and advance the cursor.
+                    extended_opcode_len |= (uint64_t)(byte & 0x7f) << shift; // mask off high but, shift into place.
+                    shift +=7;  // contributes 7 bits up for next byte.
+                }while(byte & 0x80); // set the high bit, more bytes incoming.
+
+            /* EXAMPLE FROM WEBSITE
+            The value 300 in ULEB128 is two bytes: 0xAC 0x02
+            - Byte 1: 0xAC = 10101100 → high bit set (more coming), value bits = 0101100 = 44
+            - Byte 2: 0x02 = 00000010 → high bit clear (last byte), value bits = 0000010 = 2, shifted left 7 = 256
+            - Total: 44 + 256 = 300
+            */
+            
+                uint8_t extended_opcode_type = *data_ptr++;
+
+                if(extended_opcode_type == 1){
+                    // Emit final row then reset the registers (DW_LNE_end_srequence).
+                    context->lines = (line_entry*)realloc(context->lines, sizeof(line_entry) * (context->line_count + 1));
+                    context->lines[context->line_count].filename = strdup(filenames[state_machine_file]);
+                    context->lines[context->line_count].line = state_machine_line;
+                    context->lines[context->line_count].address = state_machine_address;
+                    context->line_count++;
+
+
+                    // RESET ALL STATE MACHINES
+                    state_machine_address = 0; 
+                    state_machine_line= 1;
+                    state_machine_file = 1; 
+                    state_machine_is_stmt = default_is_stmt;
+                }else if(extended_opcode_type == 2){
+                    // Sets address register to an absolute.
+                    // DW_LNE_set_address
+                    state_machine_address = *(uint64_t*)data_ptr;
+                    data_ptr += 8;
+                }else{
+                    data_ptr += extended_opcode_len - 1; // skip the unknown extended opcode.
+                }
+            } else {
+                // STANDARD OPCODE. 
+                  switch(opcode){
+                      case 1: // DW_LNS_copy: emit a row.
+                          context->lines = (line_entry*)realloc(context->lines,
+                              sizeof(line_entry) * (context->line_count + 1));
+                          context->lines[context->line_count].filename = strdup(filenames[state_machine_file]);
+                          context->lines[context->line_count].line = state_machine_line;
+                          context->lines[context->line_count].address = state_machine_address;
+                          context->line_count++;
+                          break;
+                      case 2: { // DW_LNS_advance_pc.
+                          uint64_t advance_amount = 0; int shift = 0; uint8_t current_byte;
+                          do { current_byte = *data_ptr++; advance_amount |= (uint64_t)(current_byte & 0x7f) << shift; shift += 7; } while(current_byte & 0x80);
+                          state_machine_address += advance_amount * minimum_instruction_length;
+                          break;
+                      }
+                      case 3: { // DW_LNS_advance_line (signed).
+                          int64_t delta = 0; int shift = 0; uint8_t current_byte;
+                          do { current_byte = *data_ptr++; delta |= (uint64_t)(current_byte & 0x7f) << shift; shift += 7; } while(current_byte & 0x80);
+                          if(delta & (1LL << (shift - 1))){ delta |= -(1LL << shift); }
+                          state_machine_line += delta;
+                          break;
+                      }
+                      case 4: { // DW_LNS_set_file.
+                          uint64_t file_index = 0; int shift = 0; uint8_t current_byte;
+                          do { current_byte = *data_ptr++; file_index |= (uint64_t)(current_byte & 0x7f) << shift; shift += 7; } while(current_byte & 0x80);
+                          state_machine_file = (uint32_t)file_index;
+                          break;
+                      }
+                      case 5: { // DW_LNS_set_column: consume ULEB128, not used.
+                          while(*data_ptr & 0x80){ data_ptr++; } data_ptr++;
+                          break;
+                      }
+                      case 6:  // DW_LNS_negate_stmt.
+                          state_machine_is_stmt = !state_machine_is_stmt; break;
+                      case 7:  // DW_LNS_set_basic_block: no operand.
+                          break;
+                      case 8: { // DW_LNS_const_add_pc.
+                          int adjusted = (255 - opcode_base);
+                          state_machine_address += (adjusted / line_range) * minimum_instruction_length;
+                          break;
+                      }
+                      case 9:  // DW_LNS_fixed_advance_pc: 2-byte, not scaled.
+                          state_machine_address += *(uint16_t*)data_ptr; data_ptr += 2; break;
+                      case 10: // DW_LNS_set_prologue_end: no operand.
+                      case 11: // DW_LNS_set_epilogue_begin: no operand.
+                          break;
+                      case 12: { // DW_LNS_set_isa: consume ULEB128, not used.
+                          while(*data_ptr & 0x80){ data_ptr++; } data_ptr++;
+                          break;
+                      }
+                      default: break;
+                }
+            }
+        } // End state machine loop.
+
+        data_ptr = unit_end; // Advance to next compilation unit.
+    } 
+
+}
+   
+
 link_context* link_load(const char* file_path)
 {  
     // OPEN AND VAL ELF HEADER
@@ -218,7 +404,33 @@ link_context* link_load(const char* file_path)
 
     free(symtab_syms); free(symtab_strs);
     free(dynsym_syms); free(dynsym_strs);
+    
+    // DWARF PARSEING FOR LINE NUMBER TABLE
+    // NEEDS BINARY COMPILED WITH -g -gdwarf-4 (in the provided MAKEFILE).
+    context->lines = NULL;
+    context->line_count = 0;
+    
+    Elf64_Shdr* section_name_string_table_header = &section_headers[elf_header.e_shstrndx];
+    char* section_name_string_table = (char*)malloc(section_name_string_table_header->sh_size);
+    lseek(file_descriptor, section_name_string_table_header->sh_offset, SEEK_SET);
+    read(file_descriptor, section_name_string_table, section_name_string_table_header->sh_size);
+    
+    for(int i = 0; i < elf_header.e_shnum; i++){
+        if(strcmp(section_name_string_table + section_headers[i].sh_name, ".debug_line") == 0){
+            uint8_t* debug_line_data = (uint8_t*)malloc(section_headers[i].sh_size);
+            lseek(file_descriptor, section_headers[i].sh_offset, SEEK_SET);
+            read(file_descriptor, debug_line_data, section_headers[i].sh_size);
+
+            dwarf_parse_lines(context, debug_line_data, section_headers[i].sh_size);
+
+            free(debug_line_data);
+            break;
+        }
+    }
+
+    free(section_name_string_table);
     close(file_descriptor);
+
     return context;
 }
 
@@ -264,14 +476,25 @@ void link_set_base(link_context* context, pid_t pid, const char* path)
 // Takes link_context and the name of a function and returns the match address
 uint64_t link_resolve(link_context* context, const char* name)
 {
-    for(int i = 0; i < context->count; i++)
-    {
-        if(strcmp(context->symbols[i].name, name)==0){
+    for(int i = 0; i < context->count; i++){
+        if(strcmp(context->symbols[i].name, name) == 0){
             return context->symbols[i].address + context->base_address;
         }
     }
     return 0;
 }
+
+// Takes link_context, a source filename, and line number and returns the match address
+uint64_t link_resolve_line(link_context* context, const char* filename, uint32_t line)
+{
+    for(int i = 0; i < context->line_count; i++){
+        if(context->lines[i].line == line && strcmp(context->lines[i].filename, filename) == 0){
+            return context->lines[i].address + context->base_address;
+        }
+    }
+    return 0;
+}
+
 // Free everything
 void link_free(link_context* context)
 {
@@ -279,5 +502,9 @@ void link_free(link_context* context)
         free(context->symbols[i].name);
     }
     free(context->symbols);
+    for(int i = 0; i < context->line_count; i++){
+        free(context->lines[i].filename);
+    }
+    free(context->lines);
     free(context);
 }

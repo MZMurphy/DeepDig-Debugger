@@ -25,10 +25,10 @@ $(DEBUGGER): $(DEBUGGER_SRC) $(DEBUGGER_SRC_CPP) $(DEBUGGER_SRC_C)
 tests: $(TEST_STATIC) $(TEST_DYNAMIC)
 
 $(TEST_STATIC): $(TEST_SRC)
-	$(CC) $(CFLAGS) -static -o $(TEST_STATIC) $(TEST_SRC)
+	$(CC) $(CFLAGS) -g -gdwarf-4 -static -o $(TEST_STATIC) $(TEST_SRC)
 
 $(TEST_DYNAMIC): $(TEST_SRC)
-	$(CC) $(CFLAGS) -o $(TEST_DYNAMIC) $(TEST_SRC)
+	$(CC) $(CFLAGS) -g -gdwarf-4 -o $(TEST_DYNAMIC) $(TEST_SRC)
 
 # Build the debugger and the tests.
 build: $(DEBUGGER) tests
