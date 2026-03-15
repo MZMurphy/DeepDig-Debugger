@@ -263,13 +263,9 @@ void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array
                 address = link_resolve_line(symbol_context, arg, line_number);
                 *colon = ':';
             }
-            
+
             if(address == 0){ address = link_resolve(symbol_context, arg); }
             if(address == 0){ address = strtoull(arg, NULL, 0);}
-            /*char* arg = strchr(input, ' ') + 1;
-            uint64_t address = link_resolve(symbol_context, arg);
-            if(address == 0){ address = strtoull(arg, NULL, 0); }
-            */
             if(address == 0){
                 printf(
                 "\033[38;2;255;0;0m"

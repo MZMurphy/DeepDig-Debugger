@@ -107,13 +107,12 @@ static void dwarf_parse_lines(link_context* context, uint8_t* data, uint64_t sec
         while(data_ptr < unit_end){
             uint8_t opcode = *data_ptr++;
 
-            if(opcode >= opcode_base){  // Encodes both an address advance adn a line advcance in a single vyte.
+            if(opcode >= opcode_base){  // Encodes both an address advance adn a line advcance in a single byte.
                 int adjusted_opcode = opcode - opcode_base;
                 state_machine_address += (adjusted_opcode / line_range) * minimum_instruction_length;
                 state_machine_line += line_base + (adjusted_opcode % line_range);
 
                 // Emit row into line table.
-
                 context->lines = (line_entry*)realloc(context->lines, sizeof(line_entry) * (context->line_count + 1));
                 context->lines[context->line_count].filename = strdup(filenames[state_machine_file]);
                 context->lines[context->line_count].line = state_machine_line;
@@ -129,13 +128,6 @@ static void dwarf_parse_lines(link_context* context, uint8_t* data, uint64_t sec
                     extended_opcode_len |= (uint64_t)(byte & 0x7f) << shift; // mask off high but, shift into place.
                     shift +=7;  // contributes 7 bits up for next byte.
                 }while(byte & 0x80); // set the high bit, more bytes incoming.
-
-            /* EXAMPLE FROM WEBSITE
-            The value 300 in ULEB128 is two bytes: 0xAC 0x02
-            - Byte 1: 0xAC = 10101100 → high bit set (more coming), value bits = 0101100 = 44
-            - Byte 2: 0x02 = 00000010 → high bit clear (last byte), value bits = 0000010 = 2, shifted left 7 = 256
-            - Total: 44 + 256 = 300
-            */
             
                 uint8_t extended_opcode_type = *data_ptr++;
 
@@ -226,7 +218,7 @@ static void dwarf_parse_lines(link_context* context, uint8_t* data, uint64_t sec
 
 link_context* link_load(const char* file_path)
 {  
-    // OPEN AND VAL ELF HEADER
+    // OPEN AND VALIDATE ELF HEADER.
     int file_descriptor = open(file_path, O_RDONLY);
     
     if(file_descriptor < 0){
@@ -234,7 +226,7 @@ link_context* link_load(const char* file_path)
         return NULL;
     }
     
-    // Read section headers into an array
+    // Read section headers into an array.
     Elf64_Ehdr elf_header;
     read(file_descriptor, &elf_header, sizeof(elf_header));
 
@@ -254,7 +246,7 @@ link_context* link_load(const char* file_path)
     }
 
 
-    // FUIND SECTION HEADER TABLE
+    // FIND SECTION HEADER TABLE.
     // Read section headers into array.
     Elf64_Shdr section_headers[elf_header.e_shnum];
     lseek(file_descriptor, elf_header.e_shoff, SEEK_SET);
@@ -358,7 +350,6 @@ link_context* link_load(const char* file_path)
     
     /*
     PLT SYMBOL RESOLUTION.
-     Added in feature/dynamic-symbol-resolution-elf to resolve external functions on dynamic binaries.
      External symbols have st_value == 0 in .dynsym so cannot be found via symbol tables alone.
      The binary contains a PLT stub for each imported function at a calculable address.
      .rela.plt maps each PLT slot index to a .dynsym symbol name.
@@ -366,8 +357,7 @@ link_context* link_load(const char* file_path)
      On modern binaries with IBT/CET, callable stubs live in .plt.sec (no header offset).
      On older binaries only .plt exists; header size derived as: plt_size - (rela_count * entry_size).
      Stub address for slot i: plt_base + header_size + (i * entry_size).
-    */
-    
+    */    
 
     Elf64_Shdr* shstrtab_hdr = &section_headers[elf_header.e_shstrndx];
     char* shstrtab = (char*)malloc(shstrtab_hdr->sh_size);
@@ -375,7 +365,7 @@ link_context* link_load(const char* file_path)
     read(file_descriptor, shstrtab, shstrtab_hdr->sh_size);
 
     Elf64_Shdr* plt_hdr      = NULL;
-    Elf64_Shdr* plt_sec_hdr  = NULL; // .plt.sec: present on IBT/CET binaries, holds the callable stubs.
+    Elf64_Shdr* plt_sec_hdr  = NULL; // .plt.sec. present on IBT/CET binaries. 
     Elf64_Shdr* rela_plt_hdr = NULL;
     for(int i = 0; i < elf_header.e_shnum; i++){
         char* secname = shstrtab + section_headers[i].sh_name;
