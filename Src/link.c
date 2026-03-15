@@ -12,15 +12,32 @@
 /*
     =========== Link Component ===========
 
-    Purpose: Parses ELF symbol table of the target executable so we can resolv func names
-    to memory addresses, enabling breakpoints that use function names/symbols.
+    Purpose: Parses ELF symbol table of the target executable so we can resolve func names and 
+    source line numbers to memory addresses, enabling function and line-number breakpoints.
+    Will extend to line by line parsing w/ control.
+
     
-    Current: in progress
+    Symbols (with and without PIE/Dynamic bin offsets): 
+        .symtab - for internal funcs 
+        .dynsym - for external and imported funcs
+        .*.plt.* - PLT stubs for imported funcs
+
+    DWARF: Parses the .debug_line for a line number table.
+
+    Current: ELF symbol resolution for function names, PIE offset, DWARF 5 for line numbe table parsing. 
     =========== Link Component ===========
 */
 
 
-
+/**
+* Parses DWARF 4 .debug_line section and maps line records to SOURCFILE:LINE pairs to address.
+* Handles special, standard, and extended operations/opcodes of the DWARF 4 state machine.
+* NOTE: requires target binary to be compiled with -g and -gdwarf-4 flags.
+*
+*@param context The structure (link_context) return by link_load() to populate with line entries.
+*@param data Pointer to the start of the .debug_line section.
+*@param section_size is the size of the .debug_line section in bytes.
+*/
 static void dwarf_parse_lines(link_context* context, uint8_t* data, uint64_t section_size)
 {
     uint8_t* data_ptr = data;
