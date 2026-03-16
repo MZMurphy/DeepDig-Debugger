@@ -61,7 +61,7 @@ int core_write_memory(pid_t pid, uint64_t address, long data)
 
 /**
  * The entry point. Forks the child/puppet process from parent, transforms, and traces it.
- * Sets a software breakpoint at a user-specified address via CLI. 
+ * Reponsible for loading the symbol table, initialising the breakpoint cach, and starts the interactive CLI.
  * 
  * @param argc Argument count, the number of arguments passed via CLI. 
  * @param *argv[] Arugument vector, the actual arguments we passed in. 
@@ -73,8 +73,6 @@ int  main(int argc, char *argv[])
     pid_t child_process;
 
     // Disables stdout buffering to ensure RIP/PC output interleaves properly with the child process's stdout.
-    // AKA 'printf()' calls in the traced program. Without the child's output may appear all at once at the start or end.
-    // We wantt the actual point of execution where it occurs rather than the beginning or end.
     setvbuf(stdout, NULL, _IONBF, 0);
 
     if (argc < 2) {
