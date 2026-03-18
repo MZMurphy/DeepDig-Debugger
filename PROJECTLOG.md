@@ -104,3 +104,27 @@ During this time a remote SSH into my Debian machine and various Debian Trixie d
 - Merged `feature/breakpoint-management` into `main`.
 - Created `feature/symbol-linking-ELF` & plan
 - plan for `feature/symbol-linking-DWARF`
+
+## Week 9 [w/c March 9th]
+x Continued and implemneted ELF symbol resolution within `link.c`
+    x .symtab == internal functions
+    x . dynsym == imported functions
+    x .*plt* == shared library
+x PIE/ASLR base address 
+x Merged `feature/symbol-linking-ELF` + `feature/dynamic-symbol-linking-elf` to main
+x Created `feature/symbol-linking-DWARF`
+x Impleted DWARF 4 state machine to build number table
+    x `[SOURCEFILE]:LINENUMBER` syntax
+x `halt func` and `halt file.c:line` work
+x FRs: FR-4 (DWARF), FR-9 (line breakpoints), 
+
+## Week 10 [w/c March 16th]
+x Implemented and merged `feature/synbol-linking-DWARF`
+x Reverse address lookup
+    x given an address at rumtime, find it or a close sourceline in the dwarf table
+x Source code lines diplay on every stop of the debugger
+x target filepath no longer hardcoded
+x Filename matching done at runtime e.g. halt filename.c:linenumber works without the full path passed
+x Stopped the duplication of source code being printed
+    x RIP stll prints however
+x FRs: FR-5 (assembly to source code!)
