@@ -153,24 +153,92 @@ void bp_hit(pid_t pid, breakpoint_table* breakpoint_cache_array, int count){
  * @returns uint64_t, the current RIP(x86_64) or PC(ARM64) value.
  * 
 */
-static uint64_t get_current_rip(pid_t child_pid, Quiet quiet)
+static uint64_t get_current_rip(pid_t child_pid, Quiet quiet, link_context* symbol_context)
 {                                                                                                                                                                                                        
     struct user_regs_struct regs;                                                                                                                                                                        
-                                                                                                                                                                                                               
-    #ifdef __aarch64__   
+                      
+    static const char* last_filename = NULL; 
+    static uint32_t last_line = 0;
+
+    #ifdef __aarch64__
     // ARM path.
-    struct iovec io = { .iov_base = &regs, .iov_len = sizeof(regs) };                                                                                                                                        
-    ptrace(PTRACE_GETREGSET, child_pid, NT_PRSTATUS, &io);       
+    struct iovec io = { .iov_base = &regs, .iov_len = sizeof(regs) };
+    ptrace(PTRACE_GETREGSET, child_pid, NT_PRSTATUS, &io);
     if(!quiet){
-        printf("PC: 0x%llx\n", (unsigned long long)regs.pc);
-    }                                                                                                                                          
+        // SHOW SOURCE LINE CORRESPONDING TO ADDRESS.
+        if(symbol_context != NULL){
+            line_entry* source_line = link_resolve_address(symbol_context, regs.pc);
+            if(source_line != NULL){
+                FILE* source_file = fopen(source_line->filename, "r");
+                if(source_file == NULL && symbol_context->binary_dir != NULL){
+                    char fallback_path[4096];
+                    snprintf(fallback_path, sizeof(fallback_path), "%s/%s", symbol_context->binary_dir, source_line->filename);
+                    source_file = fopen(fallback_path, "r");
+                }
+                if(source_file != NULL){
+                    char source_text[256];
+                    for(uint32_t i = 0; i < source_line->line; i++){
+                        fgets(source_text, sizeof(source_text), source_file);
+                    }
+                    fclose(source_file);
+                    const char* basename = strrchr(source_line->filename, '/');
+                    basename = basename ? basename + 1 : source_line->filename;
+                    printf("%s:%d\t\tRIP = 0x%llx\n%s", basename, source_line->line, (unsigned long long)regs.pc, source_text);
+                } else {
+                    printf("RIP: 0x%llx\n", (unsigned long long)regs.pc);
+                }
+            } else {
+                printf("RIP: 0x%llx\n", (unsigned long long)regs.pc);
+            }
+        } else {
+            printf("RIP: 0x%llx\n", (unsigned long long)regs.pc);
+        }
+    }
     return regs.pc;
     #else
-    // x86_64 path. PTRACE_GETREGS directly. 
+    // x86_64 path. PTRACE_GETREGS directly.
     ptrace(PTRACE_GETREGS, child_pid, NULL, &regs);
-     if(!quiet){
-        printf("RIP: 0x%llx\n", (unsigned long long)regs.rip);
-     }
+    if(!quiet){
+        // SHOW SOURCE LINE CORRESPONDING TO ADDRESS.
+        if(symbol_context != NULL){
+            line_entry* source_line = link_resolve_address(symbol_context, regs.rip);
+            if(source_line != NULL){
+                FILE* source_file = fopen(source_line->filename, "r");
+                if(source_file == NULL && symbol_context->binary_dir != NULL){
+                    char fallback_path[4096];
+                    snprintf(fallback_path, sizeof(fallback_path), "%s/%s", symbol_context->binary_dir, source_line->filename);
+                    source_file = fopen(fallback_path, "r");
+                }
+                if(source_file != NULL){
+                    char source_text[256];
+                    for(uint32_t i = 0; i < source_line->line; i++){
+                        fgets(source_text, sizeof(source_text), source_file);
+                    }
+                    fclose(source_file);
+                    const char* basename = strrchr(source_line->filename, '/');
+                    basename = basename ? basename + 1 : source_line->filename;
+
+                    // Only print source if it hasn't been printed before (e.g. one dev called instruction can be multiple assembly)
+                    if(source_line->filename != last_filename || source_line->line != last_line){
+                        printf("%s:%d\t\tRIP = 0x%llx\n", basename, source_line->line, (unsigned long long)regs.rip);
+                        resetColour();
+                        printf("%s", source_text);
+                        setOrange();
+                        last_filename = source_line->filename;
+                        last_line = source_line->line;
+                    }else{
+                        printf("%s:%d\t\tRIP = 0x%llx\n", basename, source_line->line, (unsigned long long)regs.rip);
+                    }
+                } else {
+                    printf("RIP: 0x%llx\n", (unsigned long long)regs.rip);
+                }
+            } else {
+                printf("RIP: 0x%llx\n", (unsigned long long)regs.rip);
+            }
+        } else {
+            printf("RIP: 0x%llx\n", (unsigned long long)regs.rip);
+        }
+    }
     return regs.rip;
     #endif
 }
@@ -187,7 +255,7 @@ void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array
     printf("/___,' \\___|\\___| .__/___,' |_|\\__, |\n");
     printf("                |_|            |___/ \n\n");
 
-    get_current_rip(child_pid, OFF);
+    get_current_rip(child_pid, OFF, symbol_context);
     
     while(1){
         printf("[dig] ");
@@ -205,10 +273,10 @@ void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array
                 printf("Child Exit Status: %d\n", WEXITSTATUS(status));
                 break;
             }
-            get_current_rip(child_pid, OFF);
+            get_current_rip(child_pid, OFF, symbol_context);
 
         }else if(strcmp(input, "go")==0 || strcmp(input, "g")==0){ // Step-over: If current instruction is a CALL, skip it. 
-            uint64_t rip = get_current_rip(child_pid, ON);
+            uint64_t rip = get_current_rip(child_pid, ON, symbol_context);
             long instruction = core_read_memory(child_pid, rip);
             unsigned char first_byte = (unsigned char)(instruction & 0xFF);
 
@@ -241,13 +309,13 @@ void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array
                 printf("Child Exit Status: %d\n", WEXITSTATUS(status));
                 break;
             }
-            get_current_rip(child_pid, OFF);
+            get_current_rip(child_pid, OFF, symbol_context);
         } else if (strcmp(input, "run") == 0 || strcmp(input, "r")==0){ // Continue.
             ptrace(PTRACE_CONT, child_pid, NULL, NULL);
             waitpid(child_pid, &status, 0);
             if(WIFSTOPPED(status) && WSTOPSIG(status) == SIGTRAP){
                 bp_hit(child_pid, *breakpoint_cache_array, *count);
-                get_current_rip(child_pid, OFF);
+                get_current_rip(child_pid, OFF, symbol_context);
             } else if(!WIFSTOPPED(status)){
                 printf("Child exited: %d\n", WEXITSTATUS(status));
                 break;
