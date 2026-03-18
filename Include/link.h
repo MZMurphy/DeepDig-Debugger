@@ -20,11 +20,13 @@ typedef struct{
     symbol_entry* symbols;
     int count;
     // For dynamic binaries.
-    int is_pie;  
+    int is_pie;
     uint64_t base_address;
     // For DWARF line number table.
     line_entry* lines;
     int line_count;
+    // Directory containing the binary, used to resolve relative source paths.
+    char* binary_dir;
 }link_context;
 
 
@@ -77,6 +79,17 @@ uint64_t link_resolve(link_context* context, const char* name);
 */
 uint64_t link_resolve_line(link_context* context, const char* filename, uint32_t line);
 
+
+/**
+* Finds the source line recorded whose address is closest to the given runtime address (less than or equal).
+* This is what links and displays the source code when the debugger stops
+*
+*@param context The structure (link_context) returned by link_load().
+*@param address The given address to lookup at runtime.
+* 
+*@returns line_entry* A pointer to the matching or close to matching record. NULL if not found.
+*/
+line_entry* link_resolve_address(link_context* context, uint64_t address);
 
 /**
 * Frees all memory allocated by link_load().

@@ -2,9 +2,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <fcntl.h>
+#include <libgen.h>
 #include <unistd.h>
 #include <elf.h>
 #include <sys/types.h>
+#include <stdint.h> // For UINT64+MAX.
 
 // Project defined libraries. 
 #include "../Include/link.h"
@@ -89,11 +91,19 @@ static void dwarf_parse_lines(link_context* context, uint8_t* data, uint64_t sec
         int filename_count = 1;
         filenames[0] = (char*)"";
         while(*data_ptr != 0){
-            filenames[filename_count++] = (char*)data_ptr;
+            char* file_name = (char*)data_ptr;
             while(*data_ptr != 0){ data_ptr++; } data_ptr++; // consume name.
-            while(*data_ptr & 0x80){ data_ptr++; } data_ptr++; // dir_index ULEB128.
+            uint32_t dir_index = 0;
+            while(*data_ptr & 0x80){ dir_index |= (*data_ptr++ & 0x7F); } dir_index |= *data_ptr++; // dir_index ULEB128.
             while(*data_ptr & 0x80){ data_ptr++; } data_ptr++; // mod_time ULEB128.
             while(*data_ptr & 0x80){ data_ptr++; } data_ptr++; // file_size ULEB128.
+            char full_path[512];
+            if(dir_index > 0 && include_directories[dir_index][0] != '\0'){
+                snprintf(full_path, sizeof(full_path), "%s/%s", include_directories[dir_index], file_name);
+            } else {
+                snprintf(full_path, sizeof(full_path), "%s", file_name);
+            }
+            filenames[filename_count++] = strdup(full_path);
         }
         data_ptr++; // consume the null byte that terminates the file name table.
 
@@ -210,8 +220,9 @@ static void dwarf_parse_lines(link_context* context, uint8_t* data, uint64_t sec
             }
         } // End state machine loop.
 
+        for(int i = 1; i < filename_count; i++){ free(filenames[i]); }
         data_ptr = unit_end; // Advance to next compilation unit.
-    } 
+    }
 
 }
    
@@ -325,6 +336,12 @@ link_context* link_load(const char* file_path)
     context->count = func_count;
     context->is_pie = (elf_header.e_type == ET_DYN);
     context->base_address = 0;
+    char abs_binary_path[4096];
+    if(realpath(file_path, abs_binary_path) != NULL){
+        context->binary_dir = strdup(dirname(abs_binary_path));
+    } else {
+        context->binary_dir = strdup(".");
+    }
 
     // fill.symtab first then .dynsym. This is pass 2. 
     int index = 0;
@@ -495,12 +512,34 @@ uint64_t link_resolve(link_context* context, const char* name)
 uint64_t link_resolve_line(link_context* context, const char* filename, uint32_t line)
 {
     for(int i = 0; i < context->line_count; i++){
-        if(context->lines[i].line == line && strcmp(context->lines[i].filename, filename) == 0){
+        const char* stored = context->lines[i].filename;
+        const char* stored_base = strrchr(stored, '/');
+        stored_base = stored_base ? stored_base + 1 : stored;
+        if(context->lines[i].line == line && (strcmp(stored, filename) == 0 || strcmp(stored_base, filename) == 0)){
             return context->lines[i].address + context->base_address;
         }
     }
     return 0;
 }
+
+line_entry* link_resolve_address(link_context* context, uint64_t address){
+    line_entry* best_match = NULL;
+    uint64_t best_distance = UINT64_MAX;
+    
+    for(int i = 0; i < context->line_count; i++){
+        uint64_t entry_address = context->lines[i].address + context->base_address;
+        if(entry_address <= address){
+            uint64_t distance = address - entry_address;
+            if(distance < best_distance){
+                best_distance = distance;
+                best_match = &context->lines[i];
+            }
+        }
+    }
+    if(best_distance > 0x100000){ return NULL; } // Reject matches from unrelated regions (e.g. dynamic linker).
+    return best_match;
+}
+
 
 // Free everything
 void link_free(link_context* context)
@@ -513,5 +552,6 @@ void link_free(link_context* context)
         free(context->lines[i].filename);
     }
     free(context->lines);
+    free(context->binary_dir);
     free(context);
 }
