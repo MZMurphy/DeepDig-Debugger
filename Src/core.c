@@ -77,9 +77,13 @@ int  main(int argc, char *argv[])
 
     if (argc < 2) {
         setOrange();
-        fprintf(stderr, "Usage: %s <target_executable> [breakpoint_address]\n", argv[0]);
-        fprintf(stderr, "Where [breakpoint_address] is hex address of 0x[ADDRESS]\n\n");
-        fprintf(stderr, "Try 'readelf -s <path/to/target> | grep -w [FUNC NAME]\n");
+        fprintf(stderr,
+            "Usage:\n"
+                "  %s <target_executable>        (sets halt at main during runtime)\n"
+                "  %s <pid>                      (attach and halt at main)\n"
+                "  %s <target_executable> [breakpoint_address]\n\n");
+        fprintf(stderr, "Where: [breakpoint_address] is hex address of 0x[ADDRESS]\n");
+        fprintf(stderr, "Tip: Try 'readelf -s <path/to/target> | grep -w [FUNC NAME]\n");
         resetColour();
         exit(1);
     }
