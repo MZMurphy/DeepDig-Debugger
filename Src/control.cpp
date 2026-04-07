@@ -243,6 +243,20 @@ static uint64_t get_current_rip(pid_t child_pid, Quiet quiet, link_context* symb
     #endif
 }
 
+// Print relevant registers
+  static void print_registers(pid_t child_pid){
+    struct user_regs_struct regs;
+    ptrace(PTRACE_GETREGS, child_pid, NULL, &regs);
+    printf("======================================================\n");
+    printf("rip = 0x%016llx    rflags = 0x%016llx\n", regs.rip, regs.eflags);
+    printf("rsp = 0x%016llx    rbp    = 0x%016llx\n", regs.rsp, regs.rbp);
+    printf("rax = 0x%016llx    rbx    = 0x%016llx\n", regs.rax, regs.rbx);
+    printf("rdi = 0x%016llx    rsi    = 0x%016llx\n", regs.rdi, regs.rsi);
+    printf("rdx = 0x%016llx    rcx    = 0x%016llx\n", regs.rdx, regs.rcx);
+    printf("======================================================\n");
+  }
+
+
 void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array, int* count, int* capacity, link_context* symbol_context) // Called by core.c.
 {
     int status;
@@ -346,12 +360,29 @@ void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array
             } else {
                 bp_set(child_pid, breakpoint_cache_array, count, capacity, address);
             }
-        } else if(strncmp(input, "delete ", 7) == 0 || strncmp(input, "del ", 4) == 0){ // Remove breakpoint.
+            } else if(strncmp(input, "delete ", 7) == 0 || strncmp(input, "del ", 4) == 0){ // Remove breakpoint.
             int index;
             sscanf(strchr(input, ' ') + 1, "%d", &index);
             bp_delete(child_pid, *breakpoint_cache_array, count, index);
-        } else if(strcmp(input, "info") == 0 || strcmp(input, "i") == 0){ // List breakpoints.
-            bp_list(*breakpoint_cache_array, *count);
+            } else if(strncmp(input, "info", 4) == 0 || strcmp(input, "i") == 0){             
+              if(strcmp(input, "info regs") == 0){                                          
+                  print_registers(child_pid);                                               
+              } else if(strncmp(input, "info mem ", 9) == 0){                               
+                  uint64_t mem_address = strtoull(input + 9, NULL, 0);                      
+                  long mem_value = core_read_memory(child_pid, mem_address);                
+                  unsigned char* bytes = (unsigned char*)&mem_value;                        
+                  printf("0x%llx:  %02x %02x %02x %02x %02x %02x %02x %02x\n",
+                      (unsigned long long)mem_address,                                      
+                      bytes[0], bytes[1], bytes[2], bytes[3],
+                      bytes[4], bytes[5], bytes[6], bytes[7]);                                            
+              } else if(strcmp(input, "info bp") == 0){
+                  bp_list(*breakpoint_cache_array, *count);                                 
+              } else {                                                                    
+                  printf("info sub-commands:\n");                                            
+                  printf("  info bp                 <-- list active breakpoints\n");                   
+                  printf("  info regs               <-- display registers\n");
+                  printf("  info mem <hex_address>  <-- display memory at address\n");               
+              }                                                         
         } else if (strcmp(input, "exit") == 0 || strcmp(input, "e")==0){ // Quit.
             printf("Terminating debug\n");
             break;
