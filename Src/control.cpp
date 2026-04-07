@@ -311,8 +311,10 @@ void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array
             }
             get_current_rip(child_pid, OFF, symbol_context);
         } else if (strcmp(input, "run") == 0 || strcmp(input, "r")==0){ // Continue.
+            resetColour();
             ptrace(PTRACE_CONT, child_pid, NULL, NULL);
             waitpid(child_pid, &status, 0);
+            setOrange();
             if(WIFSTOPPED(status) && WSTOPSIG(status) == SIGTRAP){
                 bp_hit(child_pid, *breakpoint_cache_array, *count);
                 get_current_rip(child_pid, OFF, symbol_context);

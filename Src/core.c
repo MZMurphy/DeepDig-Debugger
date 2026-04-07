@@ -6,6 +6,7 @@
 #include <sys/wait.h>
 #include <sys/user.h>
 #include <errno.h>
+#include <string.h>     // For strncpy.
 #include <linux/elf.h>  // For NT_PRSTATUS (ARM64).
 #include <sys/uio.h>    // For iovec (ARM64).
 
@@ -70,87 +71,98 @@ int core_write_memory(pid_t pid, uint64_t address, long data)
  */
 int  main(int argc, char *argv[])
 {
-    pid_t child_process;
-
     // Disables stdout buffering to ensure RIP/PC output interleaves properly with the child process's stdout.
     setvbuf(stdout, NULL, _IONBF, 0);
+
+    
+
+    pid_t child_process;
+    char binary_path[4096];
+    int status;
+    int attachment_type = (argc >=3 && (strcmp(argv[1], "--pid") == 0 || strcmp(argv[1], "-P" )==0));
 
     if (argc < 2) {
         setOrange();
         fprintf(stderr,
             "Usage:\n"
-                "  %s <target_executable>        (sets halt at main during runtime)\n"
-                "  %s <pid>                      (attach and halt at main)\n"
-                "  %s <target_executable> [breakpoint_address]\n\n");
-        fprintf(stderr, "Where: [breakpoint_address] is hex address of 0x[ADDRESS]\n");
-        fprintf(stderr, "Tip: Try 'readelf -s <path/to/target> | grep -w [FUNC NAME]\n");
+                "  %s <target_executable>\n"
+                "  %s --pid <PID>\n", argv[0], argv[0]);
         resetColour();
         exit(1);
     }
 
-    child_process = fork();
+    if(attachment_type){
+        // FR-1: Attach to existing process.
+        pid_t attachement_pid = (pid_t)strtol(argv[2], NULL, 10);
+        child_process = attachement_pid;
+        char proc_exe_path[64];
 
-    if (child_process == 0) {
-        // Child process enables tracing and replace with target program.
-        ptrace(PTRACE_TRACEME, 0, NULL, NULL);
-        execvp(argv[1], &argv[2]);
-        perror("execvp err.");
-        exit(1);
+        snprintf(proc_exe_path, sizeof(proc_exe_path), "/proc/%d/exe", attachement_pid);
+        ssize_t path_length = readlink(proc_exe_path, binary_path, sizeof(binary_path)-1);
 
-    } else if (child_process > 0) {
-        // Parent process (debugger).
-        int status;
-#ifdef __aarch64__
-        struct user_regs_struct registers;
-        struct iovec io;
-        io.iov_base = &registers;
-        io.iov_len = sizeof(registers);
-#endif
-
-        waitpid(child_process, &status, 0);
-
-        // test_memory() ot be called here in placeholder ./Test/test_memory.
-
-
-        // Load symbol table before the breakpoints are setup.
-        link_context* symbol_context = link_load(argv[1]);
-        if(symbol_context == NULL){
-            fprintf(stderr, "Symbol resolution not working.\n");
-        } else {
-            link_set_base(symbol_context, child_process, argv[1]);
+        if(path_length<0){
+            perror("Err: readlink w/ /proc/pid/exe failed!");
+            exit(1);
         }
-        breakpoint_table* breakpoint_cache_array = (breakpoint_table*)calloc(BP_CACHE_INITIAL_CAPACITY, sizeof(breakpoint_table));
-        int bp_count = 0;
-        int bp_capacity = BP_CACHE_INITIAL_CAPACITY;
 
-        if(argc  >= 3){
-            uint64_t breakpoint_address = strtoull(
-                argv[2], NULL, 0);
-            bp_set(child_process, &breakpoint_cache_array, &bp_count, &bp_capacity, breakpoint_address);
+        binary_path[path_length] = '\0'; // Make valid C string.
+
+        if(ptrace(PTRACE_ATTACH, attachement_pid, NULL, NULL)<0){
+            perror ("Err: PTRACE_ATTACH failed");
+            exit(1);
         }
-    
-
-// ARM64-only: Loop detection state.
-#ifdef __aarch64__
-        // On ARM64, the libc exit() implementation contains a spin-loop that never terminates when single-stepping.
-        // We track recent PC values to detect when we're stuck in this loop and break out by continuing execution normally.
-        // NOT needed on x86_64 where exit() behaves as expected.
-        unsigned long long recent_pcs[8] = {0};
-        int pc_index = 0;
-        int loop_count = 0;
-#endif // x86_64
-
-        CLI_control_loop(child_process, &breakpoint_cache_array, &bp_count, &bp_capacity, symbol_context);
-
-        // free symbol table
-        if(symbol_context != NULL){link_free(symbol_context);}
-
-        printf("Child exited with status %d\n", WEXITSTATUS(status));
+        waitpid(attachement_pid, &status, 0);
+        printf("Attached to process %d (%s)\n", attachement_pid, binary_path);
 
     } else {
-        perror("fork err.");
-        exit(1);
+        // FR-2: Launch and debug a new process from executable.
+        strncpy(binary_path, argv[1], sizeof(binary_path)-1);
+        binary_path[sizeof(binary_path)-1]='\0'; // Make valid C string.
+
+        child_process = fork();
+
+        if(child_process == 0){
+            // Child process enables tracing and replace with target program.
+            ptrace(PTRACE_TRACEME, 0, NULL, NULL);
+            execvp(argv[1], &argv[2]);
+            perror("execvp err.");
+            exit(1);
+        } else if (child_process < 0){
+            perror("fork err.");
+            exit(1);
+        }
+        waitpid(child_process, &status, 0);
     }
 
+    // Load symbol table before the breakpoints are set up.
+    link_context* symbol_context = link_load(binary_path);
+    if(symbol_context == NULL){
+        fprintf(stderr, "Symbol resolution not working.\n");
+    } else {
+        link_set_base(symbol_context, child_process, binary_path);
+    }
+
+    breakpoint_table* breakpoint_cache_array = (breakpoint_table*)calloc(BP_CACHE_INITIAL_CAPACITY, sizeof(breakpoint_table));
+    int bp_count = 0;
+    int bp_capacity = BP_CACHE_INITIAL_CAPACITY;
+
+    if(argc >= 3 && !attachment_type){
+        uint64_t breakpoint_address = strtoull(argv[2], NULL, 0);
+        bp_set(child_process, &breakpoint_cache_array, &bp_count, &bp_capacity, breakpoint_address);
+    }
+
+    CLI_control_loop(child_process, &breakpoint_cache_array, &bp_count, &bp_capacity, symbol_context);
+
+    if(symbol_context != NULL){link_free(symbol_context);}
+    free(breakpoint_cache_array);
+
+    printf("Child exited with status %d\n", WEXITSTATUS(status));
     return 0;
+
 }
+
+
+
+    
+
+   
