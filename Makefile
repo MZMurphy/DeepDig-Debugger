@@ -31,8 +31,8 @@ $(TEST_STATIC): $(TEST_SRC)
 $(TEST_DYNAMIC): $(TEST_SRC)
 	$(CC) $(CFLAGS) -g -gdwarf-4 -o $(TEST_DYNAMIC) $(TEST_SRC)
 
-&(TEST_ATTACH): Test/test_attach.c
-	$(CC) $(CFLAGS) -g gdwarf-4 -o $(TEST_ATTACH) Test/test_attach.c
+$(TEST_ATTACH): Test/test_attach.c                                                                       
+	$(CC) $(CFLAGS) -g -gdwarf-4 -o $(TEST_ATTACH) Test/test_attach.c
 
 # Build the debugger and the tests.
 build: $(DEBUGGER) tests

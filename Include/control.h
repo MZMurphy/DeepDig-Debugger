@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include "../Include/link.h"
 #define BP_CACHE_INITIAL_CAPACITY 8
+#define WP_MAX 4
 
 typedef enum { OFF = 0, ON = 1 } Quiet; 
 
@@ -13,6 +14,13 @@ typedef struct {
     long original_data;
     int active;
 } breakpoint_table;
+
+typedef struct {
+    uint64_t address;
+    int debug_register_index; // The debug register slot (DR0-3) we're using.
+    int active;
+}watchpoint_table;
+
 
 #ifdef __cplusplus
 extern "C"{
@@ -69,6 +77,13 @@ void bp_list(breakpoint_table* breakpoint_cache_array, int count);
 * @param breakpoint_cache_array The breakpoint cache array.
 * @param count Pointer to the number of currently active breakpoints.
 */void bp_hit(pid_t pid, breakpoint_table* breakpoint_cache_array, int count);
+
+
+void wp_set(pid_t pid, watchpoint_table* watchpoint_cache_array, int* watchpoint_count, uint64_t address);
+
+void wp_delete(pid_t pid, watchpoint_table* watchpoiny_cache_array, int* watchpoint_count, int index);
+
+void wp_list(watchpoint_table* watchpoint_cache_array, int watchpoint_count);
 
 /**
  * Sets terminal output colour to orange.

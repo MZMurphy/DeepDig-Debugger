@@ -87,6 +87,7 @@ int  main(int argc, char *argv[])
             "Usage:\n"
                 "  %s <target_executable>\n"
                 "  %s --pid <PID>\n", argv[0], argv[0]);
+                printf("Note: target must be compiled with -g -gdwarf-4 for full symbol and line number support.\n", argv[0], argv[0]);    
         resetColour();
         exit(1);
     }
