@@ -388,6 +388,5 @@ void CLI_control_loop(pid_t child_pid, breakpoint_table** breakpoint_cache_array
             break;
         }
     }
-    free(*breakpoint_cache_array);
     resetColour();
 }
