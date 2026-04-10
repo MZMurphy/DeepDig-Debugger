@@ -1,4 +1,6 @@
 # Project Log
+
+Note: Table format generated using ChatGPT. See chat: https://chatgpt.com/share/69d93740-cb2c-838e-86d8-db935655861c
 ## Semester 1
 
 | Week / Period | Log | GIF / Demo |
