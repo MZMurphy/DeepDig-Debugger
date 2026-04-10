@@ -106,25 +106,43 @@ During this time a remote SSH into my Debian machine and various Debian Trixie d
 - plan for `feature/symbol-linking-DWARF`
 
 ## Week 9 [w/c March 9th]
-x Continued and implemneted ELF symbol resolution within `link.c`
-    x .symtab == internal functions
-    x . dynsym == imported functions
-    x .*plt* == shared library
-x PIE/ASLR base address 
-x Merged `feature/symbol-linking-ELF` + `feature/dynamic-symbol-linking-elf` to main
-x Created `feature/symbol-linking-DWARF`
-x Impleted DWARF 4 state machine to build number table
-    x `[SOURCEFILE]:LINENUMBER` syntax
-x `halt func` and `halt file.c:line` work
-x FRs: FR-4 (DWARF), FR-9 (line breakpoints), 
+- Continued and implemneted ELF symbol resolution within `link.c`  
+    - .symtab == internal functions  
+    - . dynsym == imported functions  
+    - .*plt* == shared library  
+- PIE/ASLR base address   
+- Merged `feature/symbol-linking-ELF` + `feature/dynamic-symbol-linking-elf` to main  
+- Created `feature/symbol-linking-DWARF`  
+- Impleted DWARF 4 state machine to build number table  
+    - `[SOURCEFILE]:LINENUMBER` syntax  
+- `halt func` and `halt file.c:line` work  
+- FRs: FR-4 (DWARF), FR-9 (line breakpoints),  
 
 ## Week 10 [w/c March 16th]
-x Implemented and merged `feature/synbol-linking-DWARF`
-x Reverse address lookup
-    x given an address at rumtime, find it or a close sourceline in the dwarf table
-x Source code lines diplay on every stop of the debugger
-x target filepath no longer hardcoded
-x Filename matching done at runtime e.g. halt filename.c:linenumber works without the full path passed
-x Stopped the duplication of source code being printed
-    x RIP stll prints however
-x FRs: FR-5 (assembly to source code!)
+- Implemented and merged `feature/synbol-linking-DWARF`  
+- Reverse address lookup  
+    - given an address at rumtime, find it or a close sourceline in the dwarf table  
+- Source code lines diplay on every stop of the debugger  
+- target filepath no longer hardcoded  
+- Filename matching done at runtime e.g. halt filename.c:linenumber works without the full path passed  
+- Stopped the duplication of source code being printed  
+    - RIP stll prints however  
+- FRs: FR-5 (assembly to source code!)  
+
+## Week 11 [w/c March 23rd]
+- Designed and Implementing `feature/attach-by-pid` branch - FR-1.  
+    - `PTRACE_ATTACH` pathway added to main() .  
+    - Attachment type determined by --pid/-P flag capture.  
+    - Binary/Exe path resolved from PID using readlink (`proc/PID/exe`).  
+- Designing and Implementing `feature/register-and-memory` branch FR-16 and FR-17.  
+    - Decided to refactor info command w/ sub-commands instead of cluttering w/  too many unique commands.  
+        - info bp, info regs, info wp, info mem  
+
+## Week 12 [w/c Match 30th]
+- Designed and Implemented `feature/attach-by-pid`.  
+- Designed and Implementing `feature/register-and-memory`.  
+    - `print_registers()` func added using `PTRACE_GETREGS`
+        - This displays 10 of the general purpose registers
+    - info mem [hex_address] reads the 8 bytes of the location via `PTRACE_PEEKDATA` and display as hex
+    - info refactor
+
