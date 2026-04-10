@@ -130,19 +130,39 @@ During this time a remote SSH into my Debian machine and various Debian Trixie d
 - FRs: FR-5 (assembly to source code!)  
 
 ## Week 11 [w/c March 23rd]
-- Designed and Implementing `feature/attach-by-pid` branch - FR-1.  
+- Designed and implementing `feature/attach-by-pid` branch - FR-1.  
     - `PTRACE_ATTACH` pathway added to main() .  
     - Attachment type determined by --pid/-P flag capture.  
     - Binary/Exe path resolved from PID using readlink (`proc/PID/exe`).  
-- Designing and Implementing `feature/register-and-memory` branch FR-16 and FR-17.  
+- Designing and implementing `feature/register-and-memory` branch FR-16 and FR-17.  
     - Decided to refactor info command w/ sub-commands instead of cluttering w/  too many unique commands.  
         - info bp, info regs, info wp, info mem  
 
-## Week 12 [w/c Match 30th]
-- Designed and Implemented `feature/attach-by-pid`.  
-- Designed and Implementing `feature/register-and-memory`.  
-    - `print_registers()` func added using `PTRACE_GETREGS`
-        - This displays 10 of the general purpose registers
+## Week 12 [w/c March 30th]
+- Designed and implemented `feature/attach-by-pid`. 
+- Designed and implementing `feature/register-and-memory`.  
+    - `print_registers()` func added using `PTRACE_GETREGS`.
+        - This displays 10 of the general purpose registers.
     - info mem [hex_address] reads the 8 bytes of the location via `PTRACE_PEEKDATA` and display as hex
-    - info refactor
+    - info refactor.
+- Designing and implmenting `feature/watchpoints`.
+    - How it will similarly work to breakpoints.
+        - Example being the same functions names: `wp_set()`, `wp_delete()`, `wp_list()`, `find_free_debug_registers()`.
+    - Requirement of debug register access and manipulation - planned and practiced.
+
+## Week 13 [w/c April 6th]
+- Merged  `feature/attach-by-pid` and `feature/register-and-memory` into main . **ALL MUST FRs DONE**. 
+    - After `test_attach.c` was created. This is just an counter loop for active PID attachment testing.
+- Continued designing and implementing feature/watchpoints` FR-14 and FR-15.
+    - `watchpoint_table` struct containing the attributes address, debug_register_index, and an active flag- similar to `breakpoint_table` struct.
+    - `wp_set()`, `wp_delete()`, `wp_list()`, `find_free_debug_register()` implemented.
+    - Debug registers 0-3 written to via `PTRACE_POKEUSER`.
+    - Debug register 7 local bit set and cleared.
+    - Debug register 6 hits SIGTRAP to distinguish between breakpoint vs watchpoint.
+    - CLI updated w/ `watch/wp [address]`, `delete/del wp [num]`, and `info wp` commands.
+    - IDed that w/ time left watchpoint symbol resolution is out of scope- but adding symbol name to `info bp` is not..
+        - This is a SHOULD not a MUST.
+    - Makefile updated.
+
+
 
