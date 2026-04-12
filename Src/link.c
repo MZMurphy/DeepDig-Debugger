@@ -18,7 +18,6 @@
     source line numbers to memory addresses, enabling function and line-number breakpoints.
     Will extend to line by line parsing w/ control.
 
-    
     Symbols (with and without PIE/Dynamic bin offsets): 
         .symtab - for internal funcs 
         .dynsym - for external and imported funcs
@@ -26,7 +25,7 @@
 
     DWARF: Parses the .debug_line for a line number table.
 
-    Current: ELF symbol resolution for function names, PIE offset, DWARF 5 for line numbe table parsing. 
+    Current: ELF symbol resolution for function names, PIE offset, DWARF 4 for line numbe table parsing. 
     =========== Link Component ===========
 */
 

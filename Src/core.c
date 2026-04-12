@@ -19,7 +19,7 @@
 
     Purpose: Core implements a Managaer-Puppet architecture, here called Debugger-Target. 
              The Manager process (Parent process) controls and monitors the target process (Child process).
-    ...
+
     Target: x86_64 (AMD64).
     Development: ARM64, x86_64.
     Differences between architectures:
@@ -27,19 +27,21 @@
     - ARM64: Uses 'PTRACE_GETREGSET' with 'iovec', prints PC, but requires loop detection. 
     This is because libc's 'exit()' contains a spin-loop that never terminates when single-stepping.
     
-    Current: RIP/PC read, single-step without control of a given binary,memory read and write (PEEK/POKE, and software breakpoint insertions for AMD)
-    ...
+    Current: 
+    RIP read, memory read and write (PEEK/POKE, and software breakpoint insertions for AMD/0xCC),
+    Attach to running process (PTRACE_ATTACH), launch and debug new process (fork & execvp),
+    Hardware watchpoints, symbol resolvement (ELF/ .symtab/ .dynsym/PLT), DWARF line number parsing,
+    Interactive CLI (see control.cpp).
     =========== Core Component ===========
 */
 
 
-// 8 bytes returned for x86_64 and AMD? 
 /**
  * Reads an 8-byte word from the target process's memory.
  * 
  * @param pid PID of the target/puppet process.
- * @param  address Hexademimal emory address to read from in the target process.
- * 
+ * @param  address Hexademimal memory address to read from in the target process.
+ *
  * @returns long The 8-bit word found at the provided address.
  */
 long core_read_memory(pid_t pid, uint64_t address)
@@ -48,7 +50,7 @@ long core_read_memory(pid_t pid, uint64_t address)
 }
 
 /**
- * Writes an 8-byte word to the target's memory address. This is breakpoints are injected and OG isntruction restored. 
+ * Writes an 8-byte word to the target's memory address. This is how breakpoints are injected and OG isntruction restored. 
  * @param pid PID of target/puppet address.
  * @param  address Hexadecimal address to write into target process. 
  * @param data The 8-byte word we are writing. 
@@ -62,7 +64,7 @@ int core_write_memory(pid_t pid, uint64_t address, long data)
 
 /**
  * The entry point. Forks the child/puppet process from parent, transforms, and traces it.
- * Reponsible for loading the symbol table, initialising the breakpoint cach, and starts the interactive CLI.
+ * Responsible for loading the symbol table, initialising the breakpoint cach, and starts the interactive CLI.
  * 
  * @param argc Argument count, the number of arguments passed via CLI. 
  * @param *argv[] Arugument vector, the actual arguments we passed in. 
@@ -73,8 +75,6 @@ int  main(int argc, char *argv[])
 {
     // Disables stdout buffering to ensure RIP/PC output interleaves properly with the child process's stdout.
     setvbuf(stdout, NULL, _IONBF, 0);
-
-    
 
     pid_t child_process;
     char binary_path[4096];
@@ -87,7 +87,17 @@ int  main(int argc, char *argv[])
             "Usage:\n"
                 "  %s <target_executable>\n"
                 "  %s --pid <PID>\n", argv[0], argv[0]);
-                printf("Note: target must be compiled with -g -gdwarf-4 for full symbol and line number support.\n", argv[0], argv[0]);    
+                printf("Note: target must be compiled with -g -gdwarf-4 for full symbol and line number support.\n");
+        fprintf(stderr, 
+                "Commands:\n"
+                    "   halt <symbol|file:line|address>    <-- set breakpoints.\n"
+                    "   watch <address>                    <-- set watchpoints.\n"
+                    "   run                                <-- continue execution.\n"
+                    "   go                                 <-- step-over.\n"
+                    "   dig                                <-- step-into.\n"
+                    "   delete bp/wp <num>                 <-- remove breakpoint/watchpoint.\n"
+                    "   info                               <-- display state/infomation for debug.\n"
+                    "   exit                               <-- quit.\n");
         resetColour();
         exit(1);
     }
@@ -159,11 +169,4 @@ int  main(int argc, char *argv[])
 
     printf("Child exited with status %d\n", WEXITSTATUS(status));
     return 0;
-
 }
-
-
-
-    
-
-   

@@ -26,9 +26,9 @@ typedef struct {
 extern "C"{
 #endif
 
-/** NEEDS UPDATING
+/** 
  * Starts interactive control loop for the debugger.
- * Accepts user commands (dig, go, run, halt, delete, info, exit) and controls the target process.
+ * Accepts user commands (dig, go, run, halt, delete, info, watch, exit) and controls the target process.
  *
  * @param child_pid  PID of the target (puppet) process, must already be stopped.
  * @param breakpoint_cache_array Pointer to the breakpoint cache array.
@@ -56,7 +56,7 @@ void bp_set(pid_t pid, breakpoint_table** breakpoint_cache_array, int* count, in
 * @param pid Process ID of the target.
 * @param breakpoint_cache_array The breakpoint cache array.
 * @param count Pointer to the number of currently active breakpoints.
-* @param address The address to set the breakpoint at during runtime.
+* @param index The index of the breakpoint to remove.
 */
 void bp_delete(pid_t pid, breakpoint_table* breakpoint_cache_array, int* count, int index);
 
@@ -65,8 +65,9 @@ void bp_delete(pid_t pid, breakpoint_table* breakpoint_cache_array, int* count, 
 *
 * @param breakpoint_cache_array The breakpoint cache array.
 * @param count Pointer to the number of currently active breakpoints.
+* @param symbol_context Loads symbol and line context for resolving memory addresses to source locations.
 */
-void bp_list(breakpoint_table* breakpoint_cache_array, int count);
+void bp_list(breakpoint_table* breakpoint_cache_array, int count, link_context* symbol_context);
 
 
 /**
@@ -76,13 +77,37 @@ void bp_list(breakpoint_table* breakpoint_cache_array, int count);
 * @param pid Process ID of the target.
 * @param breakpoint_cache_array The breakpoint cache array.
 * @param count Pointer to the number of currently active breakpoints.
-*/void bp_hit(pid_t pid, breakpoint_table* breakpoint_cache_array, int count);
+*/
+void bp_hit(pid_t pid, breakpoint_table* breakpoint_cache_array, int count);
 
-
+/**
+* Sets a watchpoint at the provided hex address.
+* Ueses x86 debug registers (0-3).
+* Address is written into a free debug register and debug register 7 detects write. 
+*
+* @param pid Process ID of the target.
+* @param watchpoint_cache_array Pointer to the watchpoint cache array.
+* @param watchpoint_count Pointer to the number of currently active watchpoints.
+* @param address The address to set the watchpoint at runtime.
+*/
 void wp_set(pid_t pid, watchpoint_table* watchpoint_cache_array, int* watchpoint_count, uint64_t address);
 
-void wp_delete(pid_t pid, watchpoint_table* watchpoiny_cache_array, int* watchpoint_count, int index);
+/**
+* Delete an active watchpoint by index and clears the corresponding debug register.
+*
+* @param pid Process ID of the target executable.
+* @param watchpoint_cache_array Pointer to the watchpoint_cache_array.
+* @param watchpoint_count Pointer to the number of currently active watchpoints.
+* @param index The index of the watchpoint to remove.
+*/
+void wp_delete(pid_t pid, watchpoint_table* watchpoint_cache_array, int* watchpoint_count, int index);
 
+/**
+* Print all active watchpoints + active debug register.
+*
+* @param watchpoint_cache_array Pointer to the watchpoint cache array.
+* @param watchpoint_count The number of currently active watchpoints.
+*/
 void wp_list(watchpoint_table* watchpoint_cache_array, int watchpoint_count);
 
 /**

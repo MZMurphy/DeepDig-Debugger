@@ -41,14 +41,14 @@ extern "C"{
 * Loads symbols from .symtab, .dynsym, and PLT stubs (from .rela.plt or .plt.sec).
 * If .debug_line section found, it is parsed.
 * 
-* @param path Path
+* @param path File path to the target ELF binary.
 *
 * @returns link_context* containing all resolved symbols and line entries (allocated by heap). Returns NULL on failure and dev must call link_free().
 */
 link_context* link_load(const char* path);
 
 /**
-* Finds the executable's runtime load address via /proc/<pid>/maps and stores it in context->base)address.
+* Finds the executable's runtime load address via /proc/<pid>/maps and stores it in context->base_address.
 * For non-PIE (aka static) binaries there is no operation performed.
 *
 * @param context The structure (link_context) return by link_load().
@@ -102,4 +102,4 @@ void link_free(link_context* context);
 }
 #endif
 
-#endif // LINKH_H
+#endif // LINK_H
