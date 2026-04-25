@@ -3,7 +3,7 @@
 Note: Table format generated using ChatGPT. See chat: https://chatgpt.com/share/69d93740-cb2c-838e-86d8-db935655861c
 ## Semester 1
 
-| Week / Period | Log | GIF / Demo |
+| Week / Period | Log | Kanban / Demo |
 |---|---|---|
 | Week 2 [w/c October 13th] | <ul><li>Researched debugger fundamentals (syscalls) and relevant literature</li></ul> |  |
 | Week 4 [w/c October 27th] | <ul><li>Began reviewing prototype / proof of concept (PoC) of debugger from 3 months ago (to be ported over to this repo).</li></ul> | <img src="Images/POC_debugger.png" alt="Week 4 Design" width="500"> |
