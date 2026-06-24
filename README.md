@@ -75,10 +75,12 @@ ps aux | grep [process_name]
   ├── Src/                                                                                                                      
   │   ├── core.c          - Core debugger component.
   │   ├── control.cpp     - CLI and user-input.parsing                                                                                                    
-  │   └── link.c          - ELF/DWARF symbol and line number linking.
+  │   |── link.c          - ELF/DWARF symbol and line number linking.
+  |   └── tui_interface.c - Ncurses TUI rendering. 
   ├── Include/                                                      
   │   ├── control.h       - Shared declarations for control component.
-  │   ├── link.h          - Shared declarations for link component.                                                                                        
+  │   ├── link.h          - Shared declarations for link component.
+  ├── link.h              - Shared declarations for tui component.                                                                                         
   │   └── debug.h         - Debug print macro.                                                                                                                
   ├── Test/               - Test programs.                                                                                                                 
   └── Makefile            - Build automation.                                                                                                                            
