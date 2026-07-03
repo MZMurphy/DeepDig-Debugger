@@ -10,10 +10,11 @@
 #include <linux/elf.h>  // For NT_PRSTATUS (ARM64).
 #include <sys/uio.h>    // For iovec (ARM64).
 
-// Project defined libraries. 
+// Project defined libraries.
 #include "../Include/debug.h"
 #include "../Include/control.h"
 #include "../Include/link.h"
+#include "../Include/tui.h"
 /*
     =========== Core Component ===========
 
@@ -76,9 +77,20 @@ int  main(int argc, char *argv[])
     // Disables stdout buffering to ensure RIP/PC output interleaves properly with the child process's stdout.
     setvbuf(stdout, NULL, _IONBF, 0);
 
+    int use_tui = 0;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--tui") == 0) {
+            use_tui = 1;
+            for (int j = i; j < argc - 1; j++) argv[j] = argv[j + 1];
+            argc--;
+            break;
+        }
+    }
+
     pid_t child_process;
     char binary_path[4096];
     int status;
+    int child_stdout_fd = -1;
     int attachment_type = (argc >=3 && (strcmp(argv[1], "--pid") == 0 || strcmp(argv[1], "-P" )==0));
 
     if (argc < 2) {
@@ -130,10 +142,19 @@ int  main(int argc, char *argv[])
         strncpy(binary_path, argv[1], sizeof(binary_path)-1);
         binary_path[sizeof(binary_path)-1]='\0'; // Make valid C string.
 
+        // TUI mode: pipe child stdout so ncurses can display it without screen corruption.
+        int child_stdout_pipe[2] = {-1, -1};
+        if (use_tui) pipe(child_stdout_pipe);
+
         child_process = fork();
 
         if(child_process == 0){
             // Child process enables tracing and replace with target program.
+            if (child_stdout_pipe[1] >= 0) {
+                dup2(child_stdout_pipe[1], STDOUT_FILENO);
+                close(child_stdout_pipe[0]);
+                close(child_stdout_pipe[1]);
+            }
             ptrace(PTRACE_TRACEME, 0, NULL, NULL);
             execvp(argv[1], &argv[2]);
             perror("execvp err.");
@@ -142,7 +163,9 @@ int  main(int argc, char *argv[])
             perror("fork err.");
             exit(1);
         }
+        if (child_stdout_pipe[1] >= 0) close(child_stdout_pipe[1]);
         waitpid(child_process, &status, 0);
+        child_stdout_fd = child_stdout_pipe[0];
     }
 
     // Load symbol table before the breakpoints are set up.
@@ -162,7 +185,10 @@ int  main(int argc, char *argv[])
         bp_set(child_process, &breakpoint_cache_array, &bp_count, &bp_capacity, breakpoint_address);
     }
 
-    CLI_control_loop(child_process, &breakpoint_cache_array, &bp_count, &bp_capacity, symbol_context);
+    if (use_tui)
+        tui_control_loop(child_process, &breakpoint_cache_array, &bp_count, &bp_capacity, symbol_context, child_stdout_fd);
+    else
+        CLI_control_loop(child_process, &breakpoint_cache_array, &bp_count, &bp_capacity, symbol_context);
 
     if(symbol_context != NULL){link_free(symbol_context);}
     free(breakpoint_cache_array);
